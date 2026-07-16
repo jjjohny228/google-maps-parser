@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.campaigns",
     "apps.leads",
     "apps.scraping",
+    "apps.analysis",
 ]
 
 MIDDLEWARE = [

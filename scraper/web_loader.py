@@ -174,6 +174,10 @@ class SimpleWebLoader:
                 response.raise_for_status()
                 return await response.text()
 
+    def fetch_raw(self, url: str) -> str:
+        """Return raw HTML for a URL (used by site analysis, which inspects <head>/markup)."""
+        return self._fetch(url)
+
     def load(self) -> List[PageDocument]:
         docs: List[PageDocument] = []
         for url in self.web_paths:
