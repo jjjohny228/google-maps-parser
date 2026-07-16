@@ -1,0 +1,25 @@
+{% extends "sites/base_site.html" %}
+
+{% block fonts %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block palette %}
+:root {
+  --primary: #4F46E5;
+  --secondary: #6366F1;
+  --accent: #0EA5E9;
+  --bg: #FFFFFF;
+  --surface: #F6F7FB;
+  --fg: #0F172A;
+  --muted-fg: #64748B;
+  --border: #E5E8F0;
+  --font-head: "Sora", -apple-system, sans-serif;
+  --font-body: "Inter", -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0B1220; --surface: #131C2E; --fg: #F1F5F9; --muted-fg: #94A3B8; --border: #24314B; }
+}
+{% endblock %}
