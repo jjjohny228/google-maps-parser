@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.scraping",
     "apps.analysis",
     "apps.generation",
+    "apps.outreach",
 ]
 
 MIDDLEWARE = [
@@ -101,6 +102,20 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_TRACK_STARTED = True
+
+# --- Outreach (email) ---
+# Public base URL used to build absolute mockup / unsubscribe links in emails.
+PLATFORM_BASE_URL = env("PLATFORM_BASE_URL", default="http://localhost:8000")
+# Safety: dry-run forces the console provider so nothing is actually sent. Flip to 0 only
+# once Mailgun is configured, the sending domain has SPF/DKIM/DMARC, and you intend to send.
+OUTREACH_DRY_RUN = env.bool("OUTREACH_DRY_RUN", default=True)
+EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="console")  # console | mailgun
+OUTREACH_FROM_NAME = env("OUTREACH_FROM_NAME", default="Alex")
+OUTREACH_FROM_EMAIL = env("OUTREACH_FROM_EMAIL", default="hello@example.com")
+OUTREACH_PHYSICAL_ADDRESS = env("OUTREACH_PHYSICAL_ADDRESS", default="123 Example St, Berlin, Germany")
+MAILGUN_API_KEY = env("MAILGUN_API_KEY", default="")
+MAILGUN_DOMAIN = env("MAILGUN_DOMAIN", default="")
+MAILGUN_API_BASE = env("MAILGUN_API_BASE", default="https://api.mailgun.net/v3")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
+  <div style="max-width:560px;margin:0 auto;padding:28px 20px;">
+    <p style="font-size:16px;line-height:1.6;">Hi {{ business }} team,</p>
+
+    {% if has_website %}
+    <p style="font-size:16px;line-height:1.6;">
+      I came across {{ business }} and took a quick look at your website. A few things stood out
+      that are likely costing you customers:
+    </p>
+    {% else %}
+    <p style="font-size:16px;line-height:1.6;">
+      I looked for {{ business }} online and couldn't find a website — which means customers
+      searching for you are landing on competitors instead.
+    </p>
+    {% endif %}
+
+    {% if issues %}
+    <ul style="font-size:15px;line-height:1.7;padding-left:20px;">
+      {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    <p style="font-size:16px;line-height:1.6;">
+      So I put together a fresh homepage for you — no charge to look:
+    </p>
+
+    <p style="text-align:center;margin:28px 0;">
+      <a href="{{ mockup_url }}" style="background:#4f46e5;color:#ffffff;text-decoration:none;
+        padding:14px 28px;border-radius:999px;font-weight:600;display:inline-block;">
+        See your new homepage
+      </a>
+    </p>
+
+    <p style="font-size:16px;line-height:1.6;">
+      If you like it, I can have it live this week and help with Google visibility and analytics.
+      Just reply and let me know.
+    </p>
+
+    <p style="font-size:16px;line-height:1.6;">Best,<br>{{ sender_name }}</p>
+
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:28px 0 12px;">
+    <p style="font-size:12px;color:#9ca3af;line-height:1.5;">
+      {{ physical_address }}<br>
+      Don't want these emails? <a href="{{ unsubscribe_url }}" style="color:#9ca3af;">Unsubscribe</a>.
+    </p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+Hi {{ business }} team,
+
+{% if has_website %}I came across {{ business }} and took a quick look at your website. A few things stood out that are likely costing you customers:{% else %}I looked for {{ business }} online and couldn't find a website — customers searching for you are landing on competitors instead.{% endif %}
+{% for issue in issues %}
+- {{ issue }}{% endfor %}
+
+So I put together a fresh homepage for you — no charge to look:
+{{ mockup_url }}
+
+If you like it, I can have it live this week and help with Google visibility and analytics. Just reply and let me know.
+
+Best,
+{{ sender_name }}
+
+--
+{{ physical_address }}
+Unsubscribe: {{ unsubscribe_url }}
