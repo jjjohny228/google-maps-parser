@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.analysis",
     "apps.generation",
     "apps.outreach",
+    "apps.upsell",
 ]
 
 MIDDLEWARE = [
@@ -126,6 +127,11 @@ TWILIO_FROM_NUMBER = env("TWILIO_FROM_NUMBER", default="")
 LIVEKIT_URL = env("LIVEKIT_URL", default="")
 LIVEKIT_API_KEY = env("LIVEKIT_API_KEY", default="")
 LIVEKIT_API_SECRET = env("LIVEKIT_API_SECRET", default="")
+
+# --- Generation (AI tiers) ---
+GENERATION_LLM_PROVIDER = env("GENERATION_LLM_PROVIDER", default="stub")  # stub | anthropic
+GENERATION_LLM_MODEL = env("GENERATION_LLM_MODEL", default="claude-sonnet-5")
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

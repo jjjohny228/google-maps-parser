@@ -60,3 +60,20 @@ class GenerateMockupTaskTests(TestCase):
         self.assertEqual(mockup.credits, 0)
         self.assertIn("Napoli Pizza", mockup.html)
         self.assertTrue(mockup.get_public_url().startswith("/site/"))
+
+    def test_ai_build_falls_back_to_template(self):
+        # Stub LLM client returns None -> template html, but tier/credits reflect ai_build.
+        with patch.object(tasks, "render_html_to_png", return_value=False):
+            res = tasks.generate_mockup(self.lead.id, tier=GenerationTier.AI_BUILD)
+        mockup = Mockup.objects.get(id=res["mockup_id"])
+        self.assertEqual(mockup.tier, GenerationTier.AI_BUILD)
+        self.assertEqual(mockup.credits, 20)
+        self.assertIn("Napoli Pizza", mockup.html)
+
+    def test_enhancements_injected(self):
+        with patch.object(tasks, "render_html_to_png", return_value=False):
+            res = tasks.generate_mockup(self.lead.id, seo=True, ga4_id="G-TEST1", chat_bot=True)
+        mockup = Mockup.objects.get(id=res["mockup_id"])
+        self.assertIn("LocalBusiness", mockup.html)
+        self.assertIn("G-TEST1", mockup.html)
+        self.assertIn("ai-assistant", mockup.html)
