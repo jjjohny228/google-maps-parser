@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "apps.generation",
     "apps.outreach",
     "apps.upsell",
+    "apps.api",
 ]
 
 MIDDLEWARE = [

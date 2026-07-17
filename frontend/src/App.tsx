@@ -1,18 +1,211 @@
-export function App() {
+import { useCallback, useEffect, useState } from "react";
+import {
+  type Campaign,
+  type Lead,
+  type Stage,
+  createCampaign,
+  listCampaigns,
+  listLeads,
+  runStage,
+} from "./api";
+
+const STAGES: Stage[] = ["scrape", "analyze", "generate", "outreach"];
+
+function scoreClass(score: number | null): string {
+  if (score === null) return "";
+  if (score < 40) return "low";
+  if (score < 70) return "mid";
+  return "high";
+}
+
+function CreateCampaignForm({ onCreated }: { onCreated: () => void }) {
+  const [name, setName] = useState("");
+  const [query, setQuery] = useState("");
+  const [total, setTotal] = useState(20);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await createCampaign({ name, query, total });
+      setName("");
+      setQuery("");
+      onCreated();
+    } catch (err) {
+      setError(String(err));
+    }
+  }
+
   return (
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        maxWidth: 640,
-        margin: "80px auto",
-        padding: "0 20px",
-      }}
-    >
+    <form className="card" onSubmit={submit}>
+      <h2>New campaign</h2>
+      <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+      <input
+        placeholder="Google Maps query (e.g. dentist berlin)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        required
+      />
+      <input
+        type="number"
+        placeholder="Max results"
+        value={total}
+        onChange={(e) => setTotal(Number(e.target.value))}
+        min={1}
+      />
+      <button type="submit">Create</button>
+      {error && <div className="error">{error}</div>}
+    </form>
+  );
+}
+
+function LeadsPanel({ campaign }: { campaign: Campaign }) {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [busy, setBusy] = useState<Stage | null>(null);
+  const [note, setNote] = useState("");
+
+  const load = useCallback(() => {
+    listLeads(campaign.id)
+      .then(setLeads)
+      .catch(() => setLeads([]));
+  }, [campaign.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function trigger(stage: Stage) {
+    setBusy(stage);
+    setNote("");
+    try {
+      await runStage(campaign.id, stage);
+      setNote(`Queued "${stage}" — refresh in a moment to see results.`);
+    } catch (err) {
+      setNote(String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>
+        {campaign.name} <span className="badge">{campaign.status}</span>
+      </h2>
+      <div className="stages">
+        {STAGES.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => trigger(s)}
+          >
+            {busy === s ? "…" : s}
+          </button>
+        ))}
+        <button type="button" className="ghost" onClick={load}>
+          refresh
+        </button>
+      </div>
+      {note && <div className="sub">{note}</div>}
+      {leads.length === 0 ? (
+        <div className="empty">No leads yet. Run "scrape" to populate.</div>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Site</th>
+              <th>Score</th>
+              <th>Status</th>
+              <th>Mockup</th>
+            </tr>
+          </thead>
+          <tbody>
+            {leads.map((lead) => (
+              <tr key={lead.id}>
+                <td>{lead.name}</td>
+                <td>{lead.place_type}</td>
+                <td>{lead.has_website ? "yes" : "no"}</td>
+                <td className={`score ${scoreClass(lead.site_score)}`}>{lead.site_score ?? "—"}</td>
+                <td>
+                  <span className="badge">{lead.status}</span>
+                </td>
+                <td>
+                  {lead.mockup_url ? (
+                    <a href={lead.mockup_url} target="_blank" rel="noreferrer">
+                      view
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+export function App() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [selected, setSelected] = useState<Campaign | null>(null);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    listCampaigns()
+      .then(setCampaigns)
+      .catch((err) => setError(String(err)));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <div className="app">
       <h1>Website Sales Platform</h1>
-      <p>
-        Frontend scaffold is ready. The dashboard (campaigns, leads, mockups, outreach) will be
-        built here and talks to the Django API under <code>/api</code>.
+      <p className="sub">
+        Scrape → analyze → generate → outreach. Run a Celery worker for the stages to execute.
       </p>
-    </main>
+      {error && <div className="error">API error: {error}. Is the Django server running?</div>}
+      <div className="layout">
+        <div>
+          <CreateCampaignForm onCreated={load} />
+          <div className="card" style={{ marginTop: 16 }}>
+            <h2>Campaigns</h2>
+            {campaigns.length === 0 ? (
+              <div className="empty">None yet.</div>
+            ) : (
+              campaigns.map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  className={`campaign-item ${selected?.id === c.id ? "active" : ""}`}
+                  onClick={() => setSelected(c)}
+                >
+                  <div className="name">{c.name}</div>
+                  <div className="meta">
+                    {c.query} · {c.leads_count} leads · {c.status}
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+        <div>
+          {selected ? (
+            <LeadsPanel campaign={selected} />
+          ) : (
+            <div className="card empty">Select a campaign to see its leads.</div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
