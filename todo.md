@@ -31,11 +31,12 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 
 ## 3. Platform / UX (beyond numbered milestones)
 
-- [ ] Build out the React dashboard in `frontend/` (Vite+TS+Biome scaffold is in place):
-      campaign create/run, lead list + scores, mockup previews, outreach status, per-user
-      settings/secrets. Vite already proxies `/api` → Django.
-- [ ] DRF API endpoints for the dashboard + buttons to enqueue tasks
-      (scrape → analyze → generate → outreach). Currently only Django admin exists.
+- [x] DRF API (`apps/api`) + React dashboard (`frontend/`): create campaigns, per-campaign
+      pipeline buttons (scrape/analyze/generate/outreach), lead table with scores + mockup links.
+- [ ] **API auth**: viewsets are `AllowAny` (localhost scaffold). Add session/token auth + CSRF,
+      and cross-origin/session handling for the Vite dev origin, before exposing beyond localhost.
+- [ ] Dashboard depth: outreach-attempt view, per-lead actions, campaign settings/secrets editing,
+      live status polling (currently manual "refresh").
 - [ ] Auth beyond superuser if it ever goes multi-user (currently solo).
 
 ## 4. Pipeline hardening
