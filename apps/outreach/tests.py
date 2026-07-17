@@ -6,7 +6,7 @@ from apps.generation.models import Mockup
 from apps.leads.models import Lead
 from apps.outreach import tasks
 from apps.outreach.emails import build_offer_email, make_unsubscribe_token, read_unsubscribe_token
-from apps.outreach.models import Channel, OutreachAttempt, Suppression
+from apps.outreach.models import OutreachAttempt, Suppression
 
 
 class Base(TestCase):
@@ -15,9 +15,12 @@ class Base(TestCase):
 
     def make_lead(self, **kw):
         defaults = dict(
-            campaign=self.campaign, name="Biz", email="info@biz.com",
+            campaign=self.campaign,
+            name="Biz",
+            email="info@biz.com",
             site_issues=["No HTTPS", "Not mobile-friendly", "Slow load", "extra"],
-            has_website=True, status=Lead.Status.GENERATED,
+            has_website=True,
+            status=Lead.Status.GENERATED,
         )
         defaults.update(kw)
         lead = Lead.objects.create(**defaults)

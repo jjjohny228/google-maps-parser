@@ -4,6 +4,7 @@ Tier 1 (template) is the default and always works offline. AI tiers use the ai.p
 transparently fall back to the template / Playwright screenshot when no provider is configured.
 Optional upsell enhancements (SEO schema, GA4, chat widget) can be injected on the way out.
 """
+
 import logging
 
 from celery import shared_task
@@ -33,8 +34,9 @@ def _build_html(lead, tier: str) -> tuple[str, str]:
 
 
 @shared_task
-def generate_mockup(lead_id: int, tier: str = GenerationTier.TEMPLATE,
-                    *, seo=False, ga4_id="", chat_bot=False) -> dict:
+def generate_mockup(
+    lead_id: int, tier: str = GenerationTier.TEMPLATE, *, seo=False, ga4_id="", chat_bot=False
+) -> dict:
     lead = Lead.objects.get(pk=lead_id)
     category, html = _build_html(lead, tier)
 
@@ -42,7 +44,11 @@ def generate_mockup(lead_id: int, tier: str = GenerationTier.TEMPLATE,
         html = apply_enhancements(html, lead, seo=seo, ga4_id=ga4_id, chat_bot=chat_bot)
 
     mockup = Mockup.objects.create(
-        lead=lead, tier=tier, category=category, html=html, credits=TIER_CREDITS.get(tier, 0),
+        lead=lead,
+        tier=tier,
+        category=category,
+        html=html,
+        credits=TIER_CREDITS.get(tier, 0),
     )
 
     rel_path = f"mockups/screenshots/{mockup.public_token}.png"
@@ -64,5 +70,10 @@ def generate_mockup(lead_id: int, tier: str = GenerationTier.TEMPLATE,
     lead.status = Lead.Status.GENERATED
     lead.save(update_fields=["status", "updated_at"])
     logger.info("Generated %s mockup for lead %s (%s)", tier, lead_id, lead.name)
-    return {"lead_id": lead_id, "mockup_id": mockup.id, "category": category, "tier": tier,
-            "token": str(mockup.public_token)}
+    return {
+        "lead_id": lead_id,
+        "mockup_id": mockup.id,
+        "category": category,
+        "tier": tier,
+        "token": str(mockup.public_token),
+    }

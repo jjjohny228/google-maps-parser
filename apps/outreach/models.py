@@ -42,6 +42,7 @@ class OutreachAttempt(models.Model):
 
 class Suppression(models.Model):
     """Global do-not-contact list (unsubscribes, bounces, complaints). Checked before every send."""
+
     address = models.CharField(max_length=320, unique=True, help_text="email (lowercased) or phone")
     reason = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

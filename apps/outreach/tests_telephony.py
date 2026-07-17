@@ -15,8 +15,11 @@ class TelephonyTests(TestCase):
 
     def make_lead(self, **kw):
         defaults = dict(
-            campaign=self.campaign, name="Biz", phone_number="+49 30 111 2222",
-            has_website=True, site_issues=["No HTTPS — insecure", "Slow load (5s)"],
+            campaign=self.campaign,
+            name="Biz",
+            phone_number="+49 30 111 2222",
+            has_website=True,
+            site_issues=["No HTTPS — insecure", "Slow load (5s)"],
             status=Lead.Status.GENERATED,
         )
         defaults.update(kw)

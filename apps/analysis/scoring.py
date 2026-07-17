@@ -6,13 +6,13 @@ unit-testable without network. `score_website` wraps it with a real fetch via Si
 Score is 0-100, summed from weighted positive checks. `issues` are human-readable pitch
 bullets for the outreach email/call ("No HTTPS", "Not mobile-friendly", ...).
 """
+
 from __future__ import annotations
 
 import datetime
 import re
 import time
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 from bs4 import BeautifulSoup
 
@@ -41,8 +41,8 @@ YEAR_RE = re.compile(r"(?:©|&copy;|copyright)\s*[^\d]{0,10}(\d{4})", re.IGNOREC
 @dataclass
 class SiteReport:
     score: int
-    issues: List[str] = field(default_factory=list)
-    passed: List[str] = field(default_factory=list)
+    issues: list[str] = field(default_factory=list)
+    passed: list[str] = field(default_factory=list)
     reachable: bool = True
 
 
@@ -58,8 +58,8 @@ def analyze_html(
 
     soup = BeautifulSoup(html, "html.parser")
     earned = 0
-    issues: List[str] = []
-    passed: List[str] = []
+    issues: list[str] = []
+    passed: list[str] = []
 
     def award(key: str, ok: bool, issue: str):
         nonlocal earned
@@ -73,7 +73,11 @@ def analyze_html(
     award("reachable", True, "")
 
     # HTTPS.
-    award("https", url.lower().startswith("https://"), "No HTTPS / SSL — insecure, hurts trust and SEO")
+    award(
+        "https",
+        url.lower().startswith("https://"),
+        "No HTTPS / SSL — insecure, hurts trust and SEO",
+    )
 
     # Mobile viewport.
     viewport = soup.find("meta", attrs={"name": re.compile("^viewport$", re.I)})
@@ -132,7 +136,9 @@ def analyze_html(
 
     # Upsell hook (not scored): analytics presence.
     lower = html.lower()
-    if not any(sig in lower for sig in ("googletagmanager.com/gtag", "google-analytics.com", "gtag(")):
+    if not any(
+        sig in lower for sig in ("googletagmanager.com/gtag", "google-analytics.com", "gtag(")
+    ):
         issues.append("No web analytics installed (can't measure visitors)")
 
     return SiteReport(score=min(earned, 100), issues=issues, passed=passed, reachable=True)

@@ -4,6 +4,7 @@ Console providers are the safe default — they log instead of contacting anyone
 (Twilio SMS, LiveKit voice agent over a SIP trunk) activate only when configured AND
 OUTREACH_DRY_RUN is off. See providers.py for the shared SendResult.
 """
+
 from __future__ import annotations
 
 import logging
@@ -30,7 +31,11 @@ class ConsoleSmsProvider(SmsProvider):
 
 class TwilioSmsProvider(SmsProvider):
     def send(self, to: str, body: str) -> SendResult:
-        sid, token, from_ = settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN, settings.TWILIO_FROM_NUMBER
+        sid, token, from_ = (
+            settings.TWILIO_ACCOUNT_SID,
+            settings.TWILIO_AUTH_TOKEN,
+            settings.TWILIO_FROM_NUMBER,
+        )
         if not (sid and token and from_):
             return SendResult(ok=False, error="Twilio not configured (SID/TOKEN/FROM)")
         try:
@@ -70,7 +75,9 @@ class LiveKitVoiceProvider(VoiceProvider):
     def start_call(self, to: str, script: str, *, context=None) -> SendResult:
         if not (settings.LIVEKIT_URL and settings.LIVEKIT_API_KEY and settings.LIVEKIT_API_SECRET):
             return SendResult(ok=False, error="LiveKit not configured (URL/API_KEY/API_SECRET)")
-        return SendResult(ok=False, error="LiveKit SIP dispatch not implemented yet (needs SIP trunk)")
+        return SendResult(
+            ok=False, error="LiveKit SIP dispatch not implemented yet (needs SIP trunk)"
+        )
 
 
 def get_sms_provider() -> SmsProvider:

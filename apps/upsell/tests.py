@@ -10,8 +10,12 @@ class EnhancementTests(TestCase):
     def setUp(self):
         self.campaign = Campaign.objects.create(name="C", query="x", total=1)
         self.lead = Lead.objects.create(
-            campaign=self.campaign, name="Cafe Nero", address="Main St 1, Berlin",
-            phone_number="+49 30 1", reviews_average=4.6, reviews_count=120,
+            campaign=self.campaign,
+            name="Cafe Nero",
+            address="Main St 1, Berlin",
+            phone_number="+49 30 1",
+            reviews_average=4.6,
+            reviews_count=120,
         )
 
     def test_localbusiness_schema(self):

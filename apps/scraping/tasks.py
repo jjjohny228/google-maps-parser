@@ -3,6 +3,7 @@
 Streams each scraped Place into a Lead row via the scraper's on_place callback, so leads
 appear in the dashboard incrementally instead of after a full CSV dump.
 """
+
 import logging
 
 from celery import shared_task

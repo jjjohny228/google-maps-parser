@@ -4,10 +4,10 @@ Stub clients are the default and return None, so generate_mockup transparently f
 the tier-1 template renderer / Playwright screenshot. Real clients (Anthropic for HTML, an
 image model for mockups) activate only when their API key is configured.
 """
+
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 import requests
 from django.conf import settings
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMClient:
-    def generate_site_html(self, context: dict) -> Optional[str]:
+    def generate_site_html(self, context: dict) -> str | None:
         return None
 
 
@@ -25,7 +25,7 @@ class StubLLMClient(LLMClient):
 
 
 class AnthropicLLMClient(LLMClient):
-    def generate_site_html(self, context: dict) -> Optional[str]:
+    def generate_site_html(self, context: dict) -> str | None:
         key = settings.ANTHROPIC_API_KEY
         if not key:
             logger.warning("ANTHROPIC_API_KEY not set; falling back to template")
@@ -65,7 +65,7 @@ class AnthropicLLMClient(LLMClient):
 
 
 class ImageClient:
-    def generate_mockup_image(self, context: dict) -> Optional[bytes]:
+    def generate_mockup_image(self, context: dict) -> bytes | None:
         return None
 
 

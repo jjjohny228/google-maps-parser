@@ -3,6 +3,7 @@
 Runs headless regardless of SCRAPER_HEADLESS so it works on a server. Best-effort: returns
 None on failure so mockup generation still succeeds without a preview image.
 """
+
 import logging
 from pathlib import Path
 

@@ -3,6 +3,7 @@
 Safe by default: OUTREACH_DRY_RUN forces the console provider so nothing is actually sent
 until you configure Mailgun and flip the flag. Suppression list + dedupe guard every send.
 """
+
 import logging
 
 from celery import shared_task
@@ -66,7 +67,9 @@ def send_offer(lead_id: int) -> dict:
         body=email["text"],
         dry_run=dry_run,
     )
-    result = provider.send(to_email, email["subject"], email["html"], email["text"], headers=email["headers"])
+    result = provider.send(
+        to_email, email["subject"], email["html"], email["text"], headers=email["headers"]
+    )
     if result.ok:
         attempt.status = OutreachAttempt.Status.SENT
         attempt.provider_message_id = result.message_id
@@ -74,7 +77,12 @@ def send_offer(lead_id: int) -> dict:
         attempt.save()
         lead.status = Lead.Status.CONTACTED
         lead.save(update_fields=["status", "updated_at"])
-        return {"lead_id": lead_id, "status": "sent", "dry_run": dry_run, "message_id": result.message_id}
+        return {
+            "lead_id": lead_id,
+            "status": "sent",
+            "dry_run": dry_run,
+            "message_id": result.message_id,
+        }
 
     attempt.status = OutreachAttempt.Status.FAILED
     attempt.error = result.error
@@ -109,7 +117,9 @@ def send_sms(lead_id: int) -> dict:
     dry_run = getattr(settings, "OUTREACH_DRY_RUN", True)
     provider = ConsoleSmsProvider() if dry_run else get_sms_provider()
 
-    attempt = OutreachAttempt(lead=lead, channel=Channel.SMS, to_address=phone, body=body, dry_run=dry_run)
+    attempt = OutreachAttempt(
+        lead=lead, channel=Channel.SMS, to_address=phone, body=body, dry_run=dry_run
+    )
     result = provider.send(phone, body)
     if result.ok:
         attempt.status = OutreachAttempt.Status.SENT
@@ -151,7 +161,9 @@ def place_call(lead_id: int) -> dict:
     dry_run = getattr(settings, "OUTREACH_DRY_RUN", True)
     provider = ConsoleVoiceProvider() if dry_run else get_voice_provider()
 
-    attempt = OutreachAttempt(lead=lead, channel=Channel.VOICE, to_address=phone, body=script, dry_run=dry_run)
+    attempt = OutreachAttempt(
+        lead=lead, channel=Channel.VOICE, to_address=phone, body=script, dry_run=dry_run
+    )
     result = provider.start_call(phone, script, context={"lead_id": lead_id})
     if result.ok:
         attempt.status = OutreachAttempt.Status.SENT

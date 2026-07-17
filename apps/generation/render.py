@@ -3,6 +3,7 @@
 One template per category; we swap in the lead's name/contact data. Detection is keyword-based
 off the scraped place_type, falling back to a universal template.
 """
+
 import datetime
 import re
 
@@ -12,8 +13,21 @@ from django.template.loader import render_to_string
 CATEGORIES = {
     "restaurant": {
         "template": "sites/restaurant.html",
-        "keywords": ("restaurant", "cafe", "café", "coffee", "bar", "bistro", "pizzeria",
-                     "diner", "eatery", "grill", "steakhouse", "bakery", "food"),
+        "keywords": (
+            "restaurant",
+            "cafe",
+            "café",
+            "coffee",
+            "bar",
+            "bistro",
+            "pizzeria",
+            "diner",
+            "eatery",
+            "grill",
+            "steakhouse",
+            "bakery",
+            "food",
+        ),
         "category_label": "Restaurant",
         "kicker": "Now serving",
         "headline": "A better table at {name}",
@@ -21,9 +35,18 @@ CATEGORIES = {
         "services_title": "What we serve",
         "services_intro": "A short menu done well — seasonal, local, made to order.",
         "services": [
-            {"title": "Seasonal kitchen", "desc": "A rotating menu built around what's fresh this week."},
-            {"title": "Reserve a table", "desc": "Book online in seconds — no phone tag, instant confirmation."},
-            {"title": "Private events", "desc": "Birthdays, teams, and celebrations hosted in our space."},
+            {
+                "title": "Seasonal kitchen",
+                "desc": "A rotating menu built around what's fresh this week.",
+            },
+            {
+                "title": "Reserve a table",
+                "desc": "Book online in seconds — no phone tag, instant confirmation.",
+            },
+            {
+                "title": "Private events",
+                "desc": "Birthdays, teams, and celebrations hosted in our space.",
+            },
         ],
         "cta_label": "Book a table",
         "visit_intro": "Walk in or reserve ahead — we'll have your table ready.",
@@ -32,8 +55,19 @@ CATEGORIES = {
     },
     "dental": {
         "template": "sites/dental.html",
-        "keywords": ("dentist", "dental", "orthodont", "clinic", "medical", "doctor",
-                     "physio", "chiropract", "health", "care", "practice"),
+        "keywords": (
+            "dentist",
+            "dental",
+            "orthodont",
+            "clinic",
+            "medical",
+            "doctor",
+            "physio",
+            "chiropract",
+            "health",
+            "care",
+            "practice",
+        ),
         "category_label": "Dental Clinic",
         "kicker": "Accepting new patients",
         "headline": "Modern dental care at {name}",
@@ -41,8 +75,14 @@ CATEGORIES = {
         "services_title": "Our services",
         "services_intro": "Comprehensive care for the whole family, in one calm place.",
         "services": [
-            {"title": "Checkups & cleaning", "desc": "Routine exams and hygiene to keep smiles healthy."},
-            {"title": "Cosmetic dentistry", "desc": "Whitening, veneers, and confident everyday smiles."},
+            {
+                "title": "Checkups & cleaning",
+                "desc": "Routine exams and hygiene to keep smiles healthy.",
+            },
+            {
+                "title": "Cosmetic dentistry",
+                "desc": "Whitening, veneers, and confident everyday smiles.",
+            },
             {"title": "Same-day booking", "desc": "Online scheduling with real-time availability."},
         ],
         "cta_label": "Book appointment",
@@ -60,9 +100,15 @@ CATEGORIES = {
         "services_title": "What we do",
         "services_intro": "Quality work, fair prices, and service you can count on.",
         "services": [
-            {"title": "Quality service", "desc": "Experienced, reliable, and focused on doing it right."},
+            {
+                "title": "Quality service",
+                "desc": "Experienced, reliable, and focused on doing it right.",
+            },
             {"title": "Easy to reach", "desc": "Call or message us — we respond fast."},
-            {"title": "Local & trusted", "desc": "Proudly serving customers in the area for years."},
+            {
+                "title": "Local & trusted",
+                "desc": "Proudly serving customers in the area for years.",
+            },
         ],
         "cta_label": "Get in touch",
         "visit_intro": "Stop by or reach out — we're happy to help.",

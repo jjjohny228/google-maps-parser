@@ -1,11 +1,11 @@
 """Email provider adapter (plan stage 6). Console by default so nothing is sent without
 explicit configuration; Mailgun is the real backend, swappable via EMAIL_PROVIDER.
 """
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import requests
 from django.conf import settings

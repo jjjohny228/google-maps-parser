@@ -3,6 +3,7 @@
 SMS drives the lead to their hosted mockup landing page. The call script is the pitch the
 LiveKit voice agent reads; its goal is to capture an email (or SMS consent) for follow-up.
 """
+
 from apps.outreach.emails import _abs
 
 

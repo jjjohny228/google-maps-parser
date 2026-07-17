@@ -4,6 +4,7 @@ Config comes from the environment via django-environ. A .env file (see .env.exam
 loaded if present. DB defaults to local SQLite for zero-setup dev; set DATABASE_URL to a
 Postgres URL for production (plan target).
 """
+
 from pathlib import Path
 
 import environ
@@ -113,7 +114,9 @@ OUTREACH_DRY_RUN = env.bool("OUTREACH_DRY_RUN", default=True)
 EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="console")  # console | mailgun
 OUTREACH_FROM_NAME = env("OUTREACH_FROM_NAME", default="Alex")
 OUTREACH_FROM_EMAIL = env("OUTREACH_FROM_EMAIL", default="hello@example.com")
-OUTREACH_PHYSICAL_ADDRESS = env("OUTREACH_PHYSICAL_ADDRESS", default="123 Example St, Berlin, Germany")
+OUTREACH_PHYSICAL_ADDRESS = env(
+    "OUTREACH_PHYSICAL_ADDRESS", default="123 Example St, Berlin, Germany"
+)
 MAILGUN_API_KEY = env("MAILGUN_API_KEY", default="")
 MAILGUN_DOMAIN = env("MAILGUN_DOMAIN", default="")
 MAILGUN_API_BASE = env("MAILGUN_API_BASE", default="https://api.mailgun.net/v3")

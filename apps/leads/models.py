@@ -54,7 +54,7 @@ class Lead(models.Model):
         return self.name
 
     @classmethod
-    def from_place(cls, place, campaign: Campaign, place_url: str = "") -> "Lead":
+    def from_place(cls, place, campaign: Campaign, place_url: str = "") -> Lead:
         """Build (unsaved) Lead from a scraper `Place`. store_* come through as "Yes"/"No"."""
         return cls(
             campaign=campaign,

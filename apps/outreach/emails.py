@@ -3,6 +3,7 @@
 Subject/body reference the lead's own site issues and link to their generated mockup.
 Includes an unsubscribe link + List-Unsubscribe header for deliverability (plan stage 6).
 """
+
 from django.conf import settings
 from django.core import signing
 from django.template.loader import render_to_string
@@ -27,7 +28,9 @@ def build_offer_email(lead, mockup, to_email: str) -> dict:
     """Return dict(subject, html, text, headers) for one lead."""
     issues = (lead.site_issues or [])[:3]
     mockup_url = _abs(mockup.get_public_url())
-    unsub_url = _abs(reverse("outreach:unsubscribe", args=[make_unsubscribe_token(to_email, lead.id)]))
+    unsub_url = _abs(
+        reverse("outreach:unsubscribe", args=[make_unsubscribe_token(to_email, lead.id)])
+    )
 
     if lead.has_website:
         subject = f"A fresher website for {lead.name} (quick preview inside)"

@@ -40,7 +40,11 @@ def offers_for(lead) -> list[dict]:
     selected = []
     if "analytics" in issues_text:
         selected.append(OFFERS_BY_KEY["analytics"])
-    if "structured data" in issues_text or "seo" in issues_text or "meta description" in issues_text:
+    if (
+        "structured data" in issues_text
+        or "seo" in issues_text
+        or "meta description" in issues_text
+    ):
         selected.append(OFFERS_BY_KEY["seo"])
     selected.append(OFFERS_BY_KEY["ai_bot"])
     # de-dupe, preserve order

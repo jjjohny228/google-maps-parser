@@ -25,8 +25,11 @@ class RenderTests(TestCase):
 
     def test_render_swaps_name_and_picks_template(self):
         lead = Lead.objects.create(
-            campaign=self.campaign, name="Bright Smile Dental", place_type="Dental clinic",
-            phone_number="+49 30 1234567", address="Hauptstr 1, Berlin",
+            campaign=self.campaign,
+            name="Bright Smile Dental",
+            place_type="Dental clinic",
+            phone_number="+49 30 1234567",
+            address="Hauptstr 1, Berlin",
         )
         cat, html = render_mockup_html(lead)
         self.assertEqual(cat, "dental")
@@ -37,7 +40,9 @@ class RenderTests(TestCase):
         self.assertNotIn("{name}", html)
 
     def test_universal_fallback(self):
-        lead = Lead.objects.create(campaign=self.campaign, name="Joe Plumbing", place_type="Plumber")
+        lead = Lead.objects.create(
+            campaign=self.campaign, name="Joe Plumbing", place_type="Plumber"
+        )
         cat, html = render_mockup_html(lead)
         self.assertEqual(cat, "universal")
         self.assertIn("Joe Plumbing", html)
@@ -46,7 +51,9 @@ class RenderTests(TestCase):
 class GenerateMockupTaskTests(TestCase):
     def setUp(self):
         self.campaign = Campaign.objects.create(name="C", query="pizza", total=5)
-        self.lead = Lead.objects.create(campaign=self.campaign, name="Napoli Pizza", place_type="Pizzeria")
+        self.lead = Lead.objects.create(
+            campaign=self.campaign, name="Napoli Pizza", place_type="Pizzeria"
+        )
 
     def test_task_creates_mockup_and_sets_status(self):
         with patch.object(tasks, "render_html_to_png", return_value=False) as shot:

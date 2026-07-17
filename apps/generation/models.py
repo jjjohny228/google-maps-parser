@@ -16,11 +16,15 @@ TIER_CREDITS = {
 
 class Mockup(models.Model):
     lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="mockups")
-    tier = models.CharField(max_length=20, choices=GenerationTier.choices, default=GenerationTier.TEMPLATE)
+    tier = models.CharField(
+        max_length=20, choices=GenerationTier.choices, default=GenerationTier.TEMPLATE
+    )
     category = models.CharField(max_length=40, blank=True)
     html = models.TextField(blank=True)
     public_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    screenshot = models.CharField(max_length=300, blank=True, help_text="Media-relative preview PNG path")
+    screenshot = models.CharField(
+        max_length=300, blank=True, help_text="Media-relative preview PNG path"
+    )
     credits = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

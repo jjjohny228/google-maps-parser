@@ -15,7 +15,9 @@ def unsubscribe(request, token):
     try:
         data = read_unsubscribe_token(token)
     except signing.BadSignature:
-        return HttpResponseBadRequest(_PAGE.format(title="Invalid link", body="This unsubscribe link is not valid."))
+        return HttpResponseBadRequest(
+            _PAGE.format(title="Invalid link", body="This unsubscribe link is not valid.")
+        )
 
     email = data["email"]
     Suppression.objects.get_or_create(address=email, defaults={"reason": "user unsubscribe"})
@@ -23,4 +25,6 @@ def unsubscribe(request, token):
         lead_id=data.get("lead"), channel=Channel.EMAIL, to_address__iexact=email
     ).update(status=OutreachAttempt.Status.UNSUBSCRIBED)
 
-    return HttpResponse(_PAGE.format(title="Unsubscribed", body=f"{email} won't receive further emails."))
+    return HttpResponse(
+        _PAGE.format(title="Unsubscribed", body=f"{email} won't receive further emails.")
+    )

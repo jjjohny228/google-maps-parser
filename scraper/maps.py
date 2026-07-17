@@ -1,13 +1,14 @@
 import logging
-from typing import Callable, List, Optional
-from playwright.sync_api import sync_playwright, Page
-from dataclasses import dataclass, asdict
-import pandas as pd
-import platform
-import time
 import os
+import platform
 import re
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from urllib.parse import urlparse
+
+import pandas as pd
+from playwright.sync_api import Page, sync_playwright
 
 from scraper.web_loader import SimpleWebLoader
 
@@ -30,6 +31,7 @@ PRIORITY_LINK_KEYWORDS = (
     "legal",
 )
 
+
 @dataclass
 class Place:
     name: str = ""
@@ -37,8 +39,8 @@ class Place:
     website: str = ""
     email: str = ""
     phone_number: str = ""
-    reviews_count: Optional[int] = None
-    reviews_average: Optional[float] = None
+    reviews_count: int | None = None
+    reviews_average: float | None = None
     store_shopping: str = "No"
     in_store_pickup: str = "No"
     store_delivery: str = "No"
@@ -46,11 +48,13 @@ class Place:
     opens_at: str = ""
     introduction: str = ""
 
+
 def setup_logging():
     logging.basicConfig(
         level=logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(message)s',
+        format="%(asctime)s - %(levelname)s - %(message)s",
     )
+
 
 def extract_text(page: Page, xpath: str) -> str:
     try:
@@ -60,14 +64,16 @@ def extract_text(page: Page, xpath: str) -> str:
         logging.warning(f"Failed to extract text for xpath {xpath}: {e}")
     return ""
 
-def extract_first_available_text(page: Page, xpaths: List[str]) -> str:
+
+def extract_first_available_text(page: Page, xpaths: list[str]) -> str:
     for xpath in xpaths:
         value = extract_text(page, xpath)
         if value:
             return value
     return ""
 
-def wait_for_any_selector(page: Page, selectors: List[str], timeout_ms: int = 15000) -> bool:
+
+def wait_for_any_selector(page: Page, selectors: list[str], timeout_ms: int = 15000) -> bool:
     deadline = time.time() + (timeout_ms / 1000)
     while time.time() < deadline:
         for selector in selectors:
@@ -78,6 +84,7 @@ def wait_for_any_selector(page: Page, selectors: List[str], timeout_ms: int = 15
                 continue
         page.wait_for_timeout(500)
     return False
+
 
 def normalize_website_url(raw_website: str) -> str:
     website = raw_website.strip()
@@ -95,6 +102,7 @@ def normalize_website_url(raw_website: str) -> str:
 
     return normalized
 
+
 def extract_emails_from_website(website: str, email_cache: dict[str, str]) -> str:
     normalized_website = normalize_website_url(website)
     if not normalized_website:
@@ -110,7 +118,9 @@ def extract_emails_from_website(website: str, email_cache: dict[str, str]) -> st
             timeout=10,
             bs_get_text_kwargs={"separator": " ", "strip": True},
         )
-        root_doc, links, root_mailto_emails = loader.load_url_with_links(normalized_website, max_links=20)
+        root_doc, links, root_mailto_emails = loader.load_url_with_links(
+            normalized_website, max_links=20
+        )
         pages_to_scan = [normalized_website]
 
         prioritized_links = sorted(
@@ -140,7 +150,9 @@ def extract_emails_from_website(website: str, email_cache: dict[str, str]) -> st
                 page_content = root_doc.page_content
             else:
                 try:
-                    child_doc, _, child_mailto_emails = loader.load_url_with_links(page_url, max_links=0)
+                    child_doc, _, child_mailto_emails = loader.load_url_with_links(
+                        page_url, max_links=0
+                    )
                     page_content = child_doc.page_content
                     for email in child_mailto_emails:
                         if email not in seen_emails:
@@ -163,6 +175,7 @@ def extract_emails_from_website(website: str, email_cache: dict[str, str]) -> st
         email_cache[normalized_website] = ""
         return ""
 
+
 def click_listing_by_url(page: Page, listing_url: str, max_scroll_attempts: int = 12) -> bool:
     feed = page.locator(RESULT_FEED_XPATH).first
     listing_xpath = f'//a[@href="{listing_url}"]'
@@ -183,24 +196,31 @@ def click_listing_by_url(page: Page, listing_url: str, max_scroll_attempts: int 
 
     return False
 
+
 def extract_place(page: Page) -> Place:
     # XPaths
     name_xpath = '//h1[contains(@class, "DUwDvf")]'
     address_xpath = '//button[@data-item-id="address"]//div[contains(@class, "fontBodyMedium")]'
     website_xpath = '//a[@data-item-id="authority"]//div[contains(@class, "fontBodyMedium")]'
-    phone_number_xpath = '//button[contains(@data-item-id, "phone:tel:")]//div[contains(@class, "fontBodyMedium")]'
+    phone_number_xpath = (
+        '//button[contains(@data-item-id, "phone:tel:")]//div[contains(@class, "fontBodyMedium")]'
+    )
     reviews_count_xpath = '//div[contains(@class, "fontBodyMedium") and contains(@class, "dmRWX")]//span//span//span[@aria-label]'
     reviews_average_xpath = '//div[contains(@class, "fontBodyMedium") and contains(@class, "dmRWX")]//span[@aria-hidden]'
     info1 = '//div[@class="LTs0Rc"][1]'
     info2 = '//div[@class="LTs0Rc"][2]'
     info3 = '//div[@class="LTs0Rc"][3]'
-    opens_at_xpath = '//button[contains(@data-item-id, "oh")]//div[contains(@class, "fontBodyMedium")]'
+    opens_at_xpath = (
+        '//button[contains(@data-item-id, "oh")]//div[contains(@class, "fontBodyMedium")]'
+    )
     opens_at_xpath2 = '//div[@class="MkV9"]//span[@class="ZDu9vd"]//span[2]'
     place_type_xpath = '//div[@class="LBgpqf"]//button[@class="DkEaL "]'
     intro_xpath = '//div[@class="WeS02d fontBodyMedium"]//div[@class="PYvSYb "]'
 
     place = Place()
-    place.name = extract_first_available_text(page, PLACE_NAME_SELECTORS) or extract_text(page, name_xpath)
+    place.name = extract_first_available_text(page, PLACE_NAME_SELECTORS) or extract_text(
+        page, name_xpath
+    )
     place.address = extract_text(page, address_xpath)
     place.website = extract_text(page, website_xpath)
     place.phone_number = extract_text(page, phone_number_xpath)
@@ -211,7 +231,12 @@ def extract_place(page: Page) -> Place:
     reviews_count_raw = extract_text(page, reviews_count_xpath)
     if reviews_count_raw:
         try:
-            temp = reviews_count_raw.replace('\xa0', '').replace('(','').replace(')','').replace(',','')
+            temp = (
+                reviews_count_raw.replace("\xa0", "")
+                .replace("(", "")
+                .replace(")", "")
+                .replace(",", "")
+            )
             place.reviews_count = int(temp)
         except Exception as e:
             logging.warning(f"Failed to parse reviews count: {e}")
@@ -219,42 +244,43 @@ def extract_place(page: Page) -> Place:
     reviews_avg_raw = extract_text(page, reviews_average_xpath)
     if reviews_avg_raw:
         try:
-            temp = reviews_avg_raw.replace(' ','').replace(',','.')
+            temp = reviews_avg_raw.replace(" ", "").replace(",", ".")
             place.reviews_average = float(temp)
         except Exception as e:
             logging.warning(f"Failed to parse reviews average: {e}")
     # Store Info
-    for idx, info_xpath in enumerate([info1, info2, info3]):
+    for info_xpath in (info1, info2, info3):
         info_raw = extract_text(page, info_xpath)
         if info_raw:
-            temp = info_raw.split('·')
+            temp = info_raw.split("·")
             if len(temp) > 1:
                 check = temp[1].replace("\n", "").lower()
-                if 'shop' in check:
+                if "shop" in check:
                     place.store_shopping = "Yes"
-                if 'pickup' in check:
+                if "pickup" in check:
                     place.in_store_pickup = "Yes"
-                if 'delivery' in check:
+                if "delivery" in check:
                     place.store_delivery = "Yes"
     # Opens At
     opens_at_raw = extract_text(page, opens_at_xpath)
     if opens_at_raw:
-        opens = opens_at_raw.split('⋅')
+        opens = opens_at_raw.split("⋅")
         if len(opens) > 1:
-            place.opens_at = opens[1].replace("\u202f","")
+            place.opens_at = opens[1].replace("\u202f", "")
         else:
-            place.opens_at = opens_at_raw.replace("\u202f","")
+            place.opens_at = opens_at_raw.replace("\u202f", "")
     else:
         opens_at2_raw = extract_text(page, opens_at_xpath2)
         if opens_at2_raw:
-            opens = opens_at2_raw.split('⋅')
+            opens = opens_at2_raw.split("⋅")
             if len(opens) > 1:
-                place.opens_at = opens[1].replace("\u202f","")
+                place.opens_at = opens[1].replace("\u202f", "")
             else:
-                place.opens_at = opens_at2_raw.replace("\u202f","")
+                place.opens_at = opens_at2_raw.replace("\u202f", "")
     return place
 
-def collect_listing_urls(page: Page, total: int) -> List[str]:
+
+def collect_listing_urls(page: Page, total: int) -> list[str]:
     page.wait_for_selector(RESULT_LINK_XPATH, timeout=15000)
     feed = page.locator(RESULT_FEED_XPATH).first
     page.wait_for_timeout(1500)
@@ -295,6 +321,7 @@ def collect_listing_urls(page: Page, total: int) -> List[str]:
 
     return collected_urls[:total]
 
+
 def _env_headless() -> bool:
     """Headless is opt-out via SCRAPER_HEADLESS. Server deploy sets it to 1/true."""
     return os.environ.get("SCRAPER_HEADLESS", "0").strip().lower() in ("1", "true", "yes")
@@ -303,15 +330,15 @@ def _env_headless() -> bool:
 def scrape_places(
     search_for: str,
     total: int,
-    on_place: Optional[Callable[[Place, int, int], None]] = None,
-) -> List[Place]:
+    on_place: Callable[[Place, int, int], None] | None = None,
+) -> list[Place]:
     """Scrape Google Maps listings.
 
     on_place(place, index, total) is invoked after each successful extraction so callers
     (e.g. a Celery task) can stream leads into the DB instead of waiting for the full CSV.
     """
     setup_logging()
-    places: List[Place] = []
+    places: list[Place] = []
     email_cache: dict[str, str] = {}
     headless = _env_headless()
     browser_path = os.environ.get("SCRAPER_BROWSER_PATH", "").strip()
@@ -327,7 +354,9 @@ def scrape_places(
         try:
             page.goto("https://www.google.com/maps/@32.9817464,70.1930781,3.67z?", timeout=60000)
             page.wait_for_timeout(1000)
-            page.locator("//form[contains(@jsaction,'searchboxFormSubmit')]//input[@name='q']").fill(search_for)
+            page.locator(
+                "//form[contains(@jsaction,'searchboxFormSubmit')]//input[@name='q']"
+            ).fill(search_for)
             page.keyboard.press("Enter")
             listing_urls = collect_listing_urls(page, total)
             logging.info(f"Total Found: {len(listing_urls)}")
@@ -350,16 +379,17 @@ def scrape_places(
                                 on_place(place, idx + 1, len(listing_urls))
                             except Exception as e:
                                 logging.warning(f"on_place callback failed for {place.name}: {e}")
-                        logging.info(f"Parsed {idx+1}/{len(listing_urls)}: {place.name}")
+                        logging.info(f"Parsed {idx + 1}/{len(listing_urls)}: {place.name}")
                     else:
-                        logging.warning(f"No name found for listing {idx+1}, skipping.")
+                        logging.warning(f"No name found for listing {idx + 1}, skipping.")
                 except Exception as e:
-                    logging.warning(f"Failed to extract listing {idx+1}: {e}")
+                    logging.warning(f"Failed to extract listing {idx + 1}: {e}")
         finally:
             browser.close()
     return places
 
-def save_places_to_csv(places: List[Place], output_path: str = "result.csv", append: bool = False):
+
+def save_places_to_csv(places: list[Place], output_path: str = "result.csv", append: bool = False):
     df = pd.DataFrame([asdict(place) for place in places])
     if not df.empty:
         preserved_columns = {"name", "address", "website", "email", "phone_number"}

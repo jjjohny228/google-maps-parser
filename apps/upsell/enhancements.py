@@ -3,6 +3,7 @@
 These make the SEO / analytics / AI-bot promises real: a LocalBusiness JSON-LD block (directly
 fixes the "no structured data" scoring issue), a GA4 tag, and a lightweight chat-widget stub.
 """
+
 import json
 
 
@@ -30,7 +31,7 @@ def localbusiness_schema(lead) -> str:
 def ga4_snippet(measurement_id: str) -> str:
     return (
         f'<script async src="https://www.googletagmanager.com/gtag/js?id={measurement_id}"></script>'
-        f'<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}'
+        f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}"
         f"gtag('js',new Date());gtag('config','{measurement_id}');</script>"
     )
 
@@ -38,7 +39,7 @@ def ga4_snippet(measurement_id: str) -> str:
 def chat_widget_snippet() -> str:
     return (
         '<div id="ai-assistant" style="position:fixed;right:20px;bottom:20px;background:#4f46e5;'
-        'color:#fff;padding:12px 18px;border-radius:999px;font-family:sans-serif;font-size:14px;'
+        "color:#fff;padding:12px 18px;border-radius:999px;font-family:sans-serif;font-size:14px;"
         'box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer;z-index:1000">Chat with us</div>'
     )
 
