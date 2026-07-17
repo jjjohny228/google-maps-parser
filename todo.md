@@ -31,10 +31,12 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 
 ## 3. Platform / UX (beyond numbered milestones)
 
-- [ ] Real web dashboard (currently Django admin only): campaign create/run, lead list + scores,
-      mockup previews, outreach status, per-user settings/secrets.
+- [ ] Build out the React dashboard in `frontend/` (Vite+TS+Biome scaffold is in place):
+      campaign create/run, lead list + scores, mockup previews, outreach status, per-user
+      settings/secrets. Vite already proxies `/api` → Django.
+- [ ] DRF API endpoints for the dashboard + buttons to enqueue tasks
+      (scrape → analyze → generate → outreach). Currently only Django admin exists.
 - [ ] Auth beyond superuser if it ever goes multi-user (currently solo).
-- [ ] Buttons/DRF endpoints to enqueue tasks (scrape → analyze → generate → outreach) from the UI.
 
 ## 4. Pipeline hardening
 
@@ -52,6 +54,7 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 
 ## 6. Housekeeping
 
-- [ ] Decide: merge M0–M6 to `main` / open PR.
-- [ ] Add Postgres for prod (`DATABASE_URL`); `psycopg[binary]` already in requirements.
+- [ ] Decide: merge the feature branch to `main` / open PR.
+- [ ] Add Postgres for prod (`DATABASE_URL`); `psycopg[binary]` already in pyproject deps.
 - [ ] README: document the platform (setup, run worker, env vars) — currently scraper-only.
+- [ ] Wire ruff + biome into CI / pre-commit.
