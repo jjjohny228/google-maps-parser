@@ -67,6 +67,8 @@ export interface SiteAnalysis {
 
 export type Stage = "scrape" | "analyze" | "generate" | "outreach";
 
+export type GenerationTier = "template" | "ai_brand" | "ai_build";
+
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     throw new Error(`${res.status} ${res.statusText}`);
@@ -91,6 +93,18 @@ export function createCampaign(
 
 export function runStage(campaignId: number, stage: Stage): Promise<{ status: string }> {
   return fetch(`/api/campaigns/${campaignId}/${stage}/`, { method: "POST" }).then((r) => json(r));
+}
+
+/** Generate mockups for the campaign at a chosen tier, overriding the campaign default. */
+export function generateCampaign(
+  campaignId: number,
+  tier: GenerationTier,
+): Promise<{ status: string; tier: string; queued: number }> {
+  return fetch(`/api/campaigns/${campaignId}/generate/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tier }),
+  }).then((r) => json(r));
 }
 
 export function listLeads(campaignId: number): Promise<Lead[]> {

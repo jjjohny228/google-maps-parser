@@ -12,12 +12,18 @@ from apps.api.serializers import (
     OutreachAttemptSerializer,
     SiteAnalysisSerializer,
 )
-from apps.campaigns.models import Campaign
+from apps.campaigns.models import Campaign, GenerationTier
 from apps.generation.tasks import generate_mockup
 from apps.leads.models import Lead
 from apps.outreach.models import OutreachAttempt
 from apps.outreach.tasks import outreach_lead, send_campaign_offers
 from apps.scraping.tasks import run_campaign_scrape
+
+
+def _resolve_tier(request, default: str) -> str:
+    """Read a valid GenerationTier from the request body, else fall back to `default`."""
+    tier = (request.data or {}).get("tier")
+    return tier if tier in GenerationTier.values else default
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
@@ -41,13 +47,17 @@ class CampaignViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):
         campaign = self.get_object()
+        # A tier in the request body overrides the campaign default, so the dashboard can
+        # offer "generate as template" vs "generate as ai_brand" without editing the campaign.
+        tier = _resolve_tier(request, campaign.generation_tier)
         lead_ids = list(
             campaign.leads.filter(status=Lead.Status.ANALYZED).values_list("id", flat=True)
         )
         for lead_id in lead_ids:
-            generate_mockup.delay(lead_id, tier=campaign.generation_tier)
+            generate_mockup.delay(lead_id, tier=tier)
         return Response(
-            {"status": "queued", "stage": "generate", "queued": len(lead_ids)}, status=202
+            {"status": "queued", "stage": "generate", "tier": tier, "queued": len(lead_ids)},
+            status=202,
         )
 
     @action(detail=True, methods=["post"])
@@ -88,8 +98,11 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):
         lead = self.get_object()
-        generate_mockup.delay(lead.id, tier=lead.campaign.generation_tier)
-        return Response({"status": "queued", "stage": "generate", "lead": int(pk)}, status=202)
+        tier = _resolve_tier(request, lead.campaign.generation_tier)
+        generate_mockup.delay(lead.id, tier=tier)
+        return Response(
+            {"status": "queued", "stage": "generate", "lead": int(pk), "tier": tier}, status=202
+        )
 
     @action(detail=True, methods=["post"])
     def outreach(self, request, pk=None):

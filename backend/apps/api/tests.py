@@ -39,6 +39,33 @@ class CampaignApiTests(TestCase):
         self.assertEqual(resp.status_code, 202)
         self.assertEqual(resp.json()["queued"], 1)  # only the ANALYZED lead
         delayed.assert_called_once()
+        # No tier in the body → the campaign default (template).
+        self.assertEqual(delayed.call_args.kwargs["tier"], "template")
+
+    def test_generate_action_honours_a_tier_override(self):
+        campaign = Campaign.objects.create(name="C", query="q", total=3)
+        Lead.objects.create(campaign=campaign, name="A", status=Lead.Status.ANALYZED)
+        with patch("apps.api.views.generate_mockup.delay") as delayed:
+            resp = self.client.post(
+                f"/api/campaigns/{campaign.id}/generate/",
+                {"tier": "ai_brand"},
+                content_type="application/json",
+            )
+        self.assertEqual(resp.json()["tier"], "ai_brand")
+        self.assertEqual(delayed.call_args.kwargs["tier"], "ai_brand")
+
+    def test_generate_action_ignores_a_bogus_tier(self):
+        campaign = Campaign.objects.create(name="C", query="q", total=3, generation_tier="ai_brand")
+        Lead.objects.create(campaign=campaign, name="A", status=Lead.Status.ANALYZED)
+        with patch("apps.api.views.generate_mockup.delay") as delayed:
+            resp = self.client.post(
+                f"/api/campaigns/{campaign.id}/generate/",
+                {"tier": "nonsense"},
+                content_type="application/json",
+            )
+        # Falls back to the campaign default rather than passing junk to the task.
+        self.assertEqual(resp.json()["tier"], "ai_brand")
+        self.assertEqual(delayed.call_args.kwargs["tier"], "ai_brand")
 
 
 class LeadApiTests(TestCase):

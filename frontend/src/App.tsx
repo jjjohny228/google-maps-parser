@@ -3,16 +3,23 @@ import { Link, Route, Routes } from "react-router-dom";
 import { LeadAnalysisPage } from "./LeadAnalysisPage";
 import {
   type Campaign,
+  type GenerationTier,
   type Lead,
   type Stage,
   createCampaign,
+  generateCampaign,
   listCampaigns,
   listLeads,
   runStage,
 } from "./api";
 import { scoreClass } from "./score";
 
-const STAGES: Stage[] = ["scrape", "analyze", "generate", "outreach"];
+// "generate" is handled on its own (it forks by tier); the rest are plain stage triggers.
+const STAGES: Stage[] = ["scrape", "analyze", "outreach"];
+const TIERS: { tier: GenerationTier; label: string }[] = [
+  { tier: "template", label: "generate: template" },
+  { tier: "ai_brand", label: "generate: AI brand" },
+];
 
 function CreateCampaignForm({ onCreated }: { onCreated: () => void }) {
   const [name, setName] = useState("");
@@ -58,7 +65,7 @@ function CreateCampaignForm({ onCreated }: { onCreated: () => void }) {
 
 function LeadsPanel({ campaign }: { campaign: Campaign }) {
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [busy, setBusy] = useState<Stage | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
   const load = useCallback(() => {
@@ -84,6 +91,23 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
     }
   }
 
+  async function generate(tier: GenerationTier) {
+    setBusy(tier);
+    setNote("");
+    try {
+      const res = await generateCampaign(campaign.id, tier);
+      setNote(
+        res.queued === 0
+          ? "No analyzed leads to generate — run analyze first."
+          : `Queued ${res.queued} mockup(s) as ${tier}. Needs a Celery worker; refresh shortly.`,
+      );
+    } catch (err) {
+      setNote(String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="card">
       <h2>
@@ -99,6 +123,17 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
             onClick={() => trigger(s)}
           >
             {busy === s ? "…" : s}
+          </button>
+        ))}
+        {TIERS.map(({ tier, label }) => (
+          <button
+            key={tier}
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => generate(tier)}
+          >
+            {busy === tier ? "…" : label}
           </button>
         ))}
         <button type="button" className="ghost" onClick={load}>
