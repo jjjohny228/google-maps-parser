@@ -90,7 +90,8 @@ class OpenAIVisionClient(VisionClient):
                 },
                 json={
                     "model": settings.DESIGN_REVIEW_MODEL,
-                    "max_tokens": 500,
+                    # gpt-5 / o-series require max_completion_tokens; gpt-4o accepts it too.
+                    "max_completion_tokens": 500,
                     "messages": [{"role": "user", "content": parts}],
                 },
                 timeout=90,

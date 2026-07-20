@@ -89,7 +89,8 @@ class OpenAILLMClient(LLMClient):
                 },
                 json={
                     "model": resolve_model("openai"),
-                    "max_tokens": 4096,
+                    # gpt-5 / o-series require max_completion_tokens; gpt-4o accepts it too.
+                    "max_completion_tokens": 4096,
                     "messages": [{"role": "user", "content": _prompt(context)}],
                 },
                 timeout=60,

@@ -183,7 +183,9 @@ class OpenAIBriefClient(BriefClient):
                 },
                 json={
                     "model": model,
-                    "max_tokens": 4096,
+                    # Newer OpenAI models (gpt-5, o-series) reject max_tokens and require
+                    # max_completion_tokens; gpt-4o accepts the newer name too.
+                    "max_completion_tokens": 4096,
                     "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": SYSTEM_PROMPT},

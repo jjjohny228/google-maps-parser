@@ -197,6 +197,7 @@ class BriefValidationTests(TestCase):
     def test_parse_returns_none_without_json(self):
         self.assertIsNone(brief._parse("I cannot do that"))
 
+    @override_settings(GENERATION_LLM_PROVIDER="stub")
     def test_stub_client_is_the_default(self):
         self.assertIsInstance(brief.get_brief_client(), brief.StubBriefClient)
 
@@ -263,6 +264,9 @@ class BriefProviderTests(TestCase):
         self.assertEqual(result.model, "gpt-4o")
         sent = post.call_args.kwargs["json"]
         self.assertEqual(sent["response_format"], {"type": "json_object"})
+        # Newer OpenAI models reject max_tokens; the request must use the new name.
+        self.assertIn("max_completion_tokens", sent)
+        self.assertNotIn("max_tokens", sent)
         # Tiles and thumbnails must be sent in OpenAI's image shape, not Anthropic's.
         blocks = sent["messages"][1]["content"]
         image_blocks = [b for b in blocks if b["type"] == "image_url"]
@@ -386,6 +390,7 @@ class GenerateMockupBrandTests(TestCase):
             campaign=self.campaign, name="Biz", place_type="Dentist", website=""
         )
 
+    @override_settings(GENERATION_LLM_PROVIDER="stub")
     def test_keyless_run_falls_back_to_the_template(self):
         """The default stub client path — this is what CI and a keyless dev box hit."""
         with patch.object(tasks, "render_html_to_png", return_value=False):
