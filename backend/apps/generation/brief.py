@@ -35,6 +35,32 @@ logger = logging.getLogger(__name__)
 MAX_TEXT_DUMP = 6000
 MAX_TILES = 8
 
+# Used when GENERATION_LLM_MODEL is unset, so switching provider doesn't silently send a
+# Claude model id to OpenAI (or the reverse) and fail every call.
+DEFAULT_MODELS = {"anthropic": "claude-sonnet-5", "openai": "gpt-4o"}
+
+
+# Model-id prefixes that betray a provider mismatch — an existing .env carrying a Claude
+# model id is easy to miss after switching GENERATION_LLM_PROVIDER to openai.
+_MODEL_OWNERS = {"claude": "anthropic", "gpt": "openai", "o1": "openai", "o3": "openai"}
+
+
+def resolve_model(provider: str) -> str:
+    model = getattr(settings, "GENERATION_LLM_MODEL", "")
+    if not model:
+        return DEFAULT_MODELS.get(provider, "")
+    for prefix, owner in _MODEL_OWNERS.items():
+        if model.lower().startswith(prefix) and owner != provider:
+            logger.warning(
+                "GENERATION_LLM_MODEL=%r looks like a %s model but the provider is %s; "
+                "the call will fail. Clear GENERATION_LLM_MODEL to use the provider default.",
+                model,
+                owner,
+                provider,
+            )
+            break
+    return model
+
 
 @dataclass
 class BriefResult:
@@ -103,15 +129,7 @@ class AnthropicBriefClient(BriefClient):
             logger.warning("ANTHROPIC_API_KEY not set; skipping design brief")
             return None
 
-        content: list[dict] = []
-        for png in payload.get("tiles", [])[:MAX_TILES]:
-            content.append(_image_block(png, "image/png"))
-        for asset in payload.get("assets", []):
-            content.append({"type": "text", "text": f"asset:{asset['id']} ({asset['kind']})"})
-            if asset.get("thumbnail"):
-                content.append(_image_block(asset["thumbnail"], "image/jpeg"))
-        content.append({"type": "text", "text": _text_payload(payload)})
-
+        model = resolve_model("anthropic")
         try:
             resp = requests.post(
                 "https://api.anthropic.com/v1/messages",
@@ -121,10 +139,10 @@ class AnthropicBriefClient(BriefClient):
                     "content-type": "application/json",
                 },
                 json={
-                    "model": settings.GENERATION_LLM_MODEL,
+                    "model": model,
                     "max_tokens": 4096,
                     "system": SYSTEM_PROMPT,
-                    "messages": [{"role": "user", "content": content}],
+                    "messages": [{"role": "user", "content": _blocks(payload, "anthropic")}],
                 },
                 timeout=120,
             )
@@ -135,22 +153,84 @@ class AnthropicBriefClient(BriefClient):
             text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
             result = _parse(text)
             if result is not None:
-                result.model = settings.GENERATION_LLM_MODEL
+                result.model = model
             return result
         except Exception:
             logger.exception("Design brief request failed")
             return None
 
 
-def _image_block(data: bytes, media_type: str) -> dict:
+class OpenAIBriefClient(BriefClient):
+    """Same call against OpenAI chat completions, with JSON mode forced on.
+
+    The system prompt already demands strict JSON; `response_format` makes the API enforce
+    it, so `_parse` rarely has to dig a JSON object out of surrounding prose.
+    """
+
+    def build(self, payload: dict) -> BriefResult | None:
+        key = settings.OPENAI_API_KEY
+        if not key:
+            logger.warning("OPENAI_API_KEY not set; skipping design brief")
+            return None
+
+        model = resolve_model("openai")
+        try:
+            resp = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "max_tokens": 4096,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": _blocks(payload, "openai")},
+                    ],
+                },
+                timeout=120,
+            )
+            if resp.status_code != 200:
+                logger.warning("OpenAI HTTP %s: %s", resp.status_code, resp.text[:200])
+                return None
+            text = resp.json()["choices"][0]["message"]["content"]
+            result = _parse(text)
+            if result is not None:
+                result.model = model
+            return result
+        except Exception:
+            logger.exception("Design brief request failed")
+            return None
+
+
+def _image_block(data: bytes, media_type: str, provider: str) -> dict:
+    """One image, in whichever shape the provider's API expects."""
+    encoded = base64.b64encode(data).decode("ascii")
+    if provider == "openai":
+        return {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{encoded}"}}
     return {
         "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": media_type,
-            "data": base64.b64encode(data).decode("ascii"),
-        },
+        "source": {"type": "base64", "media_type": media_type, "data": encoded},
     }
+
+
+def _blocks(payload: dict, provider: str) -> list[dict]:
+    """Page tiles top to bottom, then labelled asset thumbnails, then the text payload.
+
+    Order matters: the model reads the site first, then learns which real image files it
+    may place, then gets the verified facts and the catalogue it must choose from.
+    """
+    blocks: list[dict] = []
+    for png in payload.get("tiles", [])[:MAX_TILES]:
+        blocks.append(_image_block(png, "image/png", provider))
+    for asset in payload.get("assets", []):
+        blocks.append({"type": "text", "text": f"asset:{asset['id']} ({asset['kind']})"})
+        if asset.get("thumbnail"):
+            blocks.append(_image_block(asset["thumbnail"], "image/jpeg", provider))
+    blocks.append({"type": "text", "text": _text_payload(payload)})
+    return blocks
 
 
 def _text_payload(payload: dict) -> str:
@@ -284,8 +364,11 @@ def validate(result: BriefResult, *, category: str, asset_ids: set[int]) -> Brie
 
 
 def get_brief_client() -> BriefClient:
-    if getattr(settings, "GENERATION_LLM_PROVIDER", "stub").lower() == "anthropic":
+    provider = getattr(settings, "GENERATION_LLM_PROVIDER", "stub").lower()
+    if provider == "anthropic":
         return AnthropicBriefClient()
+    if provider == "openai":
+        return OpenAIBriefClient()
     return StubBriefClient()
 
 

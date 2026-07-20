@@ -6,7 +6,7 @@ stub brief client is what CI actually exercises.
 
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.campaigns.models import Campaign, GenerationTier
 from apps.generation import assets, brief, tasks
@@ -199,6 +199,84 @@ class BriefValidationTests(TestCase):
 
     def test_stub_client_is_the_default(self):
         self.assertIsInstance(brief.get_brief_client(), brief.StubBriefClient)
+
+
+class BriefProviderTests(TestCase):
+    @override_settings(GENERATION_LLM_PROVIDER="openai")
+    def test_openai_provider_selects_the_openai_client(self):
+        self.assertIsInstance(brief.get_brief_client(), brief.OpenAIBriefClient)
+
+    @override_settings(GENERATION_LLM_PROVIDER="anthropic")
+    def test_anthropic_provider_selects_the_anthropic_client(self):
+        self.assertIsInstance(brief.get_brief_client(), brief.AnthropicBriefClient)
+
+    @override_settings(GENERATION_LLM_MODEL="")
+    def test_model_defaults_per_provider(self):
+        """Switching provider must not post a Claude model id to OpenAI."""
+        self.assertEqual(brief.resolve_model("openai"), "gpt-4o")
+        self.assertEqual(brief.resolve_model("anthropic"), "claude-sonnet-5")
+
+    @override_settings(GENERATION_LLM_MODEL="gpt-5-custom")
+    def test_explicit_model_wins(self):
+        self.assertEqual(brief.resolve_model("openai"), "gpt-5-custom")
+
+    @override_settings(GENERATION_LLM_MODEL="claude-sonnet-5")
+    def test_mismatched_model_is_returned_but_warned_about(self):
+        """A stale .env carrying a Claude id after switching to OpenAI is easy to miss."""
+        with self.assertLogs("apps.generation.brief", level="WARNING") as logs:
+            self.assertEqual(brief.resolve_model("openai"), "claude-sonnet-5")
+        self.assertIn("looks like a anthropic model", " ".join(logs.output))
+
+    @override_settings(GENERATION_LLM_PROVIDER="openai", OPENAI_API_KEY="")
+    def test_openai_client_without_key_returns_none(self):
+        self.assertIsNone(brief.OpenAIBriefClient().build({"tiles": [], "assets": []}))
+
+    @override_settings(
+        GENERATION_LLM_PROVIDER="openai", OPENAI_API_KEY="sk-test", GENERATION_LLM_MODEL=""
+    )
+    def test_openai_client_parses_a_mocked_reply(self):
+        payload = {
+            "choices": [
+                {
+                    "message": {
+                        "content": '{"style_key": "minimal-clean", "palette_key": '
+                        '"dental-sky", "font_pair_key": "grotesk-clean", "lang": "de", '
+                        '"sections": [{"type": "cta", "variant": "banner", '
+                        '"heading": "Jetzt buchen"}]}'
+                    }
+                }
+            ]
+        }
+
+        class Resp:
+            status_code = 200
+
+            def json(self):
+                return payload
+
+        with patch.object(brief.requests, "post", return_value=Resp()) as post:
+            result = brief.OpenAIBriefClient().build(
+                {"tiles": [b"TILE"], "assets": [{"id": 1, "kind": "photo", "thumbnail": b"T"}]}
+            )
+        self.assertEqual(result.palette_key, "dental-sky")
+        self.assertEqual(result.lang, "de")
+        self.assertEqual(result.model, "gpt-4o")
+        sent = post.call_args.kwargs["json"]
+        self.assertEqual(sent["response_format"], {"type": "json_object"})
+        # Tiles and thumbnails must be sent in OpenAI's image shape, not Anthropic's.
+        blocks = sent["messages"][1]["content"]
+        image_blocks = [b for b in blocks if b["type"] == "image_url"]
+        self.assertEqual(len(image_blocks), 2)
+        self.assertTrue(image_blocks[0]["image_url"]["url"].startswith("data:image/png;base64,"))
+
+    @override_settings(GENERATION_LLM_PROVIDER="openai", OPENAI_API_KEY="sk-test")
+    def test_openai_client_none_on_http_error(self):
+        class Resp:
+            status_code = 429
+            text = "rate limited"
+
+        with patch.object(brief.requests, "post", return_value=Resp()):
+            self.assertIsNone(brief.OpenAIBriefClient().build({"tiles": [], "assets": []}))
 
 
 class BriefRenderTests(TestCase):

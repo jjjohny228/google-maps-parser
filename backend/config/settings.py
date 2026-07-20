@@ -128,8 +128,10 @@ LIVEKIT_API_KEY = env("LIVEKIT_API_KEY", default="")
 LIVEKIT_API_SECRET = env("LIVEKIT_API_SECRET", default="")
 
 # --- Generation (AI tiers) ---
-GENERATION_LLM_PROVIDER = env("GENERATION_LLM_PROVIDER", default="stub")  # stub | anthropic
-GENERATION_LLM_MODEL = env("GENERATION_LLM_MODEL", default="claude-sonnet-5")
+# Empty model falls back to the provider's default in apps.generation.brief.DEFAULT_MODELS,
+# so switching provider does not silently post a Claude model id to OpenAI.
+GENERATION_LLM_PROVIDER = env("GENERATION_LLM_PROVIDER", default="stub")  # stub|anthropic|openai
+GENERATION_LLM_MODEL = env("GENERATION_LLM_MODEL", default="")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 
 # AI visual design scoring (analysis stage). stub = no-op, design fields stay null.
