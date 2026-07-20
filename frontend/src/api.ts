@@ -123,3 +123,16 @@ export function listLeadAnalyses(leadId: number): Promise<SiteAnalysis[]> {
 export function runLeadStage(leadId: number, stage: Stage): Promise<{ status: string }> {
   return fetch(`/api/leads/${leadId}/${stage}/`, { method: "POST" }).then((r) => json(r));
 }
+
+/** Run one stage on a chosen set of leads. `tier` applies only to the generate stage. */
+export function runLeads(
+  stage: "analyze" | "generate" | "outreach",
+  leadIds: number[],
+  tier?: GenerationTier,
+): Promise<{ status: string; stage: string; queued: number }> {
+  return fetch("/api/leads/run/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stage, lead_ids: leadIds, ...(tier ? { tier } : {}) }),
+  }).then((r) => json(r));
+}

@@ -32,7 +32,9 @@ class CampaignApiTests(TestCase):
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_generate_action_queues_analyzed_leads(self):
         campaign = Campaign.objects.create(name="C", query="q", total=3)
-        Lead.objects.create(campaign=campaign, name="A", status=Lead.Status.ANALYZED, place_type="Cafe")
+        Lead.objects.create(
+            campaign=campaign, name="A", status=Lead.Status.ANALYZED, place_type="Cafe"
+        )
         Lead.objects.create(campaign=campaign, name="B", status=Lead.Status.SCRAPED)
         with patch("apps.api.views.generate_mockup.delay") as delayed:
             resp = self.client.post(f"/api/campaigns/{campaign.id}/generate/")
@@ -68,12 +70,59 @@ class CampaignApiTests(TestCase):
         self.assertEqual(delayed.call_args.kwargs["tier"], "ai_brand")
 
 
+class LeadBulkRunTests(TestCase):
+    def setUp(self):
+        self.campaign = Campaign.objects.create(name="C", query="q", total=5)
+        self.a = Lead.objects.create(campaign=self.campaign, name="A", status=Lead.Status.ANALYZED)
+        self.b = Lead.objects.create(campaign=self.campaign, name="B", status=Lead.Status.ANALYZED)
+        self.c = Lead.objects.create(campaign=self.campaign, name="C", status=Lead.Status.SCRAPED)
+
+    def _post(self, body):
+        return self.client.post("/api/leads/run/", body, content_type="application/json")
+
+    def test_analyze_selected_leads(self):
+        with patch("apps.api.views.analyze_lead.delay") as delayed:
+            resp = self._post({"stage": "analyze", "lead_ids": [self.a.id, self.b.id]})
+        self.assertEqual(resp.status_code, 202)
+        self.assertEqual(resp.json()["queued"], 2)
+        self.assertEqual(delayed.call_count, 2)
+
+    def test_generate_selected_with_tier(self):
+        with patch("apps.api.views.generate_mockup.delay") as delayed:
+            resp = self._post({"stage": "generate", "lead_ids": [self.a.id], "tier": "ai_brand"})
+        self.assertEqual(resp.status_code, 202)
+        delayed.assert_called_once_with(self.a.id, tier="ai_brand")
+
+    def test_unknown_stage_is_rejected(self):
+        resp = self._post({"stage": "teleport", "lead_ids": [self.a.id]})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_empty_selection_is_rejected(self):
+        resp = self._post({"stage": "analyze", "lead_ids": []})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_fabricated_ids_run_only_the_real_ones(self):
+        with patch("apps.api.views.analyze_lead.delay") as delayed:
+            resp = self._post({"stage": "analyze", "lead_ids": [self.a.id, 999999]})
+        self.assertEqual(resp.status_code, 202)
+        self.assertEqual(resp.json()["queued"], 1)  # 999999 drops out
+        delayed.assert_called_once_with(self.a.id)
+
+    def test_all_fabricated_ids_yield_404(self):
+        resp = self._post({"stage": "analyze", "lead_ids": [999999]})
+        self.assertEqual(resp.status_code, 404)
+
+
 class LeadApiTests(TestCase):
     def setUp(self):
         self.campaign = Campaign.objects.create(name="C", query="q", total=3)
         self.lead = Lead.objects.create(
-            campaign=self.campaign, name="Biz", place_type="Cafe",
-            site_score=42, site_issues=["No HTTPS"], status=Lead.Status.ANALYZED,
+            campaign=self.campaign,
+            name="Biz",
+            place_type="Cafe",
+            site_score=42,
+            site_issues=["No HTTPS"],
+            status=Lead.Status.ANALYZED,
         )
 
     def test_list_leads_filtered_by_campaign(self):

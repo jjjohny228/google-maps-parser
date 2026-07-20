@@ -109,6 +109,38 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         outreach_lead.delay(pk)
         return Response({"status": "queued", "stage": "outreach", "lead": int(pk)}, status=202)
 
+    @action(detail=False, methods=["post"])
+    def run(self, request):
+        """Enqueue one pipeline stage for a chosen set of leads.
+
+        Body: {"stage": "analyze|generate|outreach", "lead_ids": [...], "tier": "..."}.
+        `lead_ids` is validated against the accessible queryset, so a request can't fan a
+        task out to leads it never selected. `generate` honours an optional tier override.
+        """
+        stage = request.data.get("stage")
+        if stage not in {"analyze", "generate", "outreach"}:
+            return Response({"error": "unknown stage"}, status=400)
+
+        raw_ids = request.data.get("lead_ids") or []
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response({"error": "lead_ids must be a non-empty list"}, status=400)
+
+        leads = list(self.get_queryset().filter(id__in=raw_ids))
+        if not leads:
+            return Response({"error": "no matching leads"}, status=404)
+
+        for lead in leads:
+            if stage == "analyze":
+                analyze_lead.delay(lead.id)
+            elif stage == "generate":
+                generate_mockup.delay(
+                    lead.id, tier=_resolve_tier(request, lead.campaign.generation_tier)
+                )
+            else:
+                outreach_lead.delay(lead.id)
+
+        return Response({"status": "queued", "stage": stage, "queued": len(leads)}, status=202)
+
 
 class SiteAnalysisViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet

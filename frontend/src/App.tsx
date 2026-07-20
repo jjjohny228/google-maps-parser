@@ -10,6 +10,7 @@ import {
   generateCampaign,
   listCampaigns,
   listLeads,
+  runLeads,
   runStage,
 } from "./api";
 import { scoreClass } from "./score";
@@ -67,16 +68,58 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const load = useCallback(() => {
     listLeads(campaign.id)
-      .then(setLeads)
+      .then((rows) => {
+        setLeads(rows);
+        // Drop selections for leads that no longer exist after a refresh.
+        setSelectedIds((prev) => {
+          const live = new Set(rows.map((r) => r.id));
+          return new Set([...prev].filter((id) => live.has(id)));
+        });
+      })
       .catch(() => setLeads([]));
   }, [campaign.id]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  function toggleOne(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  const allSelected = leads.length > 0 && selectedIds.size === leads.length;
+
+  function toggleAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(leads.map((l) => l.id)));
+  }
+
+  async function runSelected(stage: "analyze" | "generate" | "outreach", tier?: GenerationTier) {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    const key = tier ? `sel-${tier}` : `sel-${stage}`;
+    setBusy(key);
+    setNote("");
+    try {
+      const res = await runLeads(stage, ids, tier);
+      setNote(`Queued "${stage}" for ${res.queued} lead(s). Needs a worker; refresh shortly.`);
+    } catch (err) {
+      setNote(String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function trigger(stage: Stage) {
     setBusy(stage);
@@ -140,6 +183,46 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
           refresh
         </button>
       </div>
+      {selectedIds.size > 0 && (
+        <div className="selbar">
+          <span className="sub">{selectedIds.size} selected</span>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => runSelected("analyze")}
+          >
+            {busy === "sel-analyze" ? "…" : "analyze"}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => runSelected("generate", "template")}
+          >
+            {busy === "sel-template" ? "…" : "generate: template"}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => runSelected("generate", "ai_brand")}
+          >
+            {busy === "sel-ai_brand" ? "…" : "generate: AI brand"}
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy !== null}
+            onClick={() => runSelected("outreach")}
+          >
+            {busy === "sel-outreach" ? "…" : "outreach"}
+          </button>
+          <button type="button" className="ghost" onClick={() => setSelectedIds(new Set())}>
+            clear
+          </button>
+        </div>
+      )}
       {note && <div className="sub">{note}</div>}
       {leads.length === 0 ? (
         <div className="empty">No leads yet. Run "scrape" to populate.</div>
@@ -147,6 +230,14 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
         <table>
           <thead>
             <tr>
+              <th className="check">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  aria-label="Select all leads"
+                />
+              </th>
               <th>Name</th>
               <th>Type</th>
               <th>Site</th>
@@ -159,7 +250,15 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
           </thead>
           <tbody>
             {leads.map((lead) => (
-              <tr key={lead.id}>
+              <tr key={lead.id} className={selectedIds.has(lead.id) ? "selected" : undefined}>
+                <td className="check">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(lead.id)}
+                    onChange={() => toggleOne(lead.id)}
+                    aria-label={`Select ${lead.name}`}
+                  />
+                </td>
                 <td>{lead.name}</td>
                 <td>{lead.place_type}</td>
                 <td>{lead.has_website ? "yes" : "no"}</td>
