@@ -25,8 +25,43 @@ export interface Lead {
   has_website: boolean;
   site_score: number | null;
   site_issues: string[];
+  design_score: number | null;
+  design_notes: string[];
+  design_summary: string;
   status: string;
   mockup_url: string | null;
+  latest_analysis_id: number | null;
+  created_at: string;
+}
+
+/** One weighted heuristic check from the stage-1 score breakdown. */
+export interface SiteCheck {
+  key: string;
+  label: string;
+  weight: number;
+  earned: number;
+  passed: boolean;
+  issue: string;
+}
+
+/** Stored evidence for one analysis run: heuristics + AI design review + screenshot. */
+export interface SiteAnalysis {
+  id: number;
+  lead: number;
+  lead_name: string;
+  url: string;
+  reachable: boolean;
+  site_score: number | null;
+  site_issues: string[];
+  site_checks: SiteCheck[];
+  fetch_seconds: number | null;
+  design_url: string;
+  design_score: number | null;
+  design_notes: string[];
+  design_summary: string;
+  design_model: string;
+  design_raw_response: string;
+  screenshot_url: string | null;
   created_at: string;
 }
 
@@ -60,4 +95,17 @@ export function runStage(campaignId: number, stage: Stage): Promise<{ status: st
 
 export function listLeads(campaignId: number): Promise<Lead[]> {
   return fetch(`/api/leads/?campaign=${campaignId}`).then((r) => json<Lead[]>(r));
+}
+
+export function getLead(leadId: number): Promise<Lead> {
+  return fetch(`/api/leads/${leadId}/`).then((r) => json<Lead>(r));
+}
+
+/** Every stored analysis run for a lead, newest first. */
+export function listLeadAnalyses(leadId: number): Promise<SiteAnalysis[]> {
+  return fetch(`/api/leads/${leadId}/analyses/`).then((r) => json<SiteAnalysis[]>(r));
+}
+
+export function runLeadStage(leadId: number, stage: Stage): Promise<{ status: string }> {
+  return fetch(`/api/leads/${leadId}/${stage}/`, { method: "POST" }).then((r) => json(r));
 }

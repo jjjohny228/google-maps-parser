@@ -17,8 +17,11 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 - [ ] **AI full build (`ai_build`)** — verify `AnthropicLLMClient.generate_site_html`
       (`apps/generation/ai.py`) with a real `ANTHROPIC_API_KEY`; improve prompt with the
       `ui-ux-pro-max` design system per category. Sanitize/validate returned HTML before hosting.
-- [ ] **AI image mockup (`ai_image`)** — implement a real `ImageClient.generate_mockup_image`
-      (pick an image provider); currently stub → falls back to screenshot.
+- [x] **Brand-aware mockup (`ai_brand`)** — replaces the never-implemented `ai_image` tier.
+      Tiled full-page capture + real logo/photo files + curated design catalogue → one LLM
+      call returning a validated `DesignBrief` → deterministic Django render. Spec:
+      `docs/superpowers/specs/2026-07-20-ai-brand-mockup-design.md`. Needs `ANTHROPIC_API_KEY`
+      + `GENERATION_LLM_PROVIDER=anthropic` to do anything beyond the template fallback.
 - [ ] **Twilio SMS** — live test `TwilioSmsProvider` end-to-end with a real number.
 
 ## 2. Go-live config (no code, just credentials + flip flags)
@@ -44,7 +47,7 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 - [ ] celery-beat drip scheduling + daily-limit enforcement over time (not just per-batch cap).
 - [ ] Scraper robustness: obfuscated Google CSS selectors are fragile; add proxy/rate-limit support.
 - [ ] Thread `place_url` through `scrape_places` on_place so leads dedupe by URL, not name+address.
-- [ ] M2 analysis: store extracted site content (text/images) to reuse in generated mockups.
+- [x] M2 analysis: store extracted site content (screenshot/tiles/text/assets) for mockups — `SiteContent` + `ExtractedAsset`.
 - [ ] Open-graph / more site templates; more categories beyond restaurant/dental/universal.
 - [ ] Track opens/clicks/replies → update `OutreachAttempt` status (webhooks).
 

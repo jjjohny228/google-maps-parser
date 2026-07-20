@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link, Route, Routes } from "react-router-dom";
+import { LeadAnalysisPage } from "./LeadAnalysisPage";
 import {
   type Campaign,
   type Lead,
@@ -8,15 +10,9 @@ import {
   listLeads,
   runStage,
 } from "./api";
+import { scoreClass } from "./score";
 
 const STAGES: Stage[] = ["scrape", "analyze", "generate", "outreach"];
-
-function scoreClass(score: number | null): string {
-  if (score === null) return "";
-  if (score < 40) return "low";
-  if (score < 70) return "mid";
-  return "high";
-}
 
 function CreateCampaignForm({ onCreated }: { onCreated: () => void }) {
   const [name, setName] = useState("");
@@ -120,7 +116,9 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
               <th>Type</th>
               <th>Site</th>
               <th>Score</th>
+              <th>Design</th>
               <th>Status</th>
+              <th>Analysis</th>
               <th>Mockup</th>
             </tr>
           </thead>
@@ -131,8 +129,21 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
                 <td>{lead.place_type}</td>
                 <td>{lead.has_website ? "yes" : "no"}</td>
                 <td className={`score ${scoreClass(lead.site_score)}`}>{lead.site_score ?? "—"}</td>
+                <td
+                  className={`score ${scoreClass(lead.design_score)}`}
+                  title={lead.design_summary || undefined}
+                >
+                  {lead.design_score ?? "—"}
+                </td>
                 <td>
                   <span className="badge">{lead.status}</span>
+                </td>
+                <td>
+                  {lead.latest_analysis_id !== null ? (
+                    <Link to={`/leads/${lead.id}/analysis`}>details</Link>
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td>
                   {lead.mockup_url ? (
@@ -152,7 +163,7 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
   );
 }
 
-export function App() {
+function Dashboard() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selected, setSelected] = useState<Campaign | null>(null);
   const [error, setError] = useState("");
@@ -207,5 +218,14 @@ export function App() {
         </div>
       </div>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/leads/:leadId/analysis" element={<LeadAnalysisPage />} />
+    </Routes>
   );
 }

@@ -1,0 +1,43 @@
+{% comment %}Hero. Variants: split (image beside), centered, full-bleed (image behind).
+Falls back to the gradient-only "plain" look whenever no usable image was assigned.{% endcomment %}
+{% if section.variant == "full-bleed" and section.assets.hero_bg %}
+<div class="hero full-bleed">
+  <div class="bg"><img src="{{ section.assets.hero_bg.0 }}" alt=""></div>
+  <div class="wrap">
+    {% if section.kicker %}<span class="kicker">{{ section.kicker }}</span>{% endif %}
+    <h1>{{ section.heading }}</h1>
+    {% if section.body %}<p class="lead">{{ section.body }}</p>{% endif %}
+    <div class="actions">
+      {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a>{% endif %}
+      <a class="btn ghost" href="#contact">{{ contact_label }}</a>
+    </div>
+  </div>
+</div>
+{% elif section.variant == "split" and section.assets.hero_side %}
+<div class="hero plain">
+  <div class="wrap split">
+    <div>
+      {% if section.kicker %}<span class="kicker">{{ section.kicker }}</span>{% endif %}
+      <h1>{{ section.heading }}</h1>
+      {% if section.body %}<p class="lead">{{ section.body }}</p>{% endif %}
+      <div class="actions">
+        {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a>{% endif %}
+        <a class="btn ghost" href="#contact">{{ contact_label }}</a>
+      </div>
+    </div>
+    <div class="media"><img src="{{ section.assets.hero_side.0 }}" alt="{{ name }}"></div>
+  </div>
+</div>
+{% else %}
+<div class="hero plain{% if section.variant == 'centered' %} centered{% endif %}">
+  <div class="wrap">
+    {% if section.kicker %}<span class="kicker">{{ section.kicker }}</span>{% endif %}
+    <h1>{{ section.heading }}</h1>
+    {% if section.body %}<p class="lead">{{ section.body }}</p>{% endif %}
+    <div class="actions">
+      {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a>{% endif %}
+      <a class="btn ghost" href="#contact">{{ contact_label }}</a>
+    </div>
+  </div>
+</div>
+{% endif %}

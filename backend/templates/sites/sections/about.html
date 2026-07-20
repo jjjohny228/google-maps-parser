@@ -1,0 +1,18 @@
+{% comment %}About. Variants: side-image, centered-text. Drops to centred text when the
+assigned image is missing.{% endcomment %}
+<section id="about">
+  <div class="wrap{% if section.variant == 'side-image' and section.assets.about_side %} split{% endif %}">
+    <div{% if section.variant == "centered-text" or not section.assets.about_side %} class="section-head" style="margin: 0 auto; text-align: center;"{% endif %}>
+      <h2>{{ section.heading }}</h2>
+      {% if section.body %}<p>{{ section.body }}</p>{% endif %}
+      {% if section.cta and phone %}
+      <div class="actions"{% if not section.assets.about_side %} style="justify-content: center;"{% endif %}>
+        <a class="btn" href="tel:{{ phone_href }}">{{ section.cta }}</a>
+      </div>
+      {% endif %}
+    </div>
+    {% if section.variant == "side-image" and section.assets.about_side %}
+    <div class="media"><img src="{{ section.assets.about_side.0 }}" alt="{{ name }}" loading="lazy"></div>
+    {% endif %}
+  </div>
+</section>

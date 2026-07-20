@@ -1,0 +1,18 @@
+{% comment %}Contact. Variants: split, stacked. Contact facts come from the Lead, and the
+scraped email is deliberately never published here.{% endcomment %}
+<section id="contact" style="background: var(--surface);">
+  <div class="wrap{% if section.variant != 'stacked' %} split{% endif %}">
+    <div>
+      <h2>{{ section.heading }}</h2>
+      {% if section.body %}<p>{{ section.body }}</p>{% endif %}
+      {% if phone %}
+      <div class="actions"><a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a></div>
+      {% endif %}
+    </div>
+    <div>
+      {% if address %}<div class="info-row"><span>{{ labels.address }}</span><span>{{ address }}</span></div>{% endif %}
+      {% if phone %}<div class="info-row"><span>{{ labels.phone }}</span><span>{{ phone }}</span></div>{% endif %}
+      {% if hours %}<div class="info-row"><span>{{ labels.hours }}</span><span>{{ hours }}</span></div>{% endif %}
+    </div>
+  </div>
+</section>

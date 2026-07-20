@@ -57,7 +57,7 @@ Django project `config/` + apps under `apps/`. The pipeline is a chain of Celery
 
 **Stage flow (task → model effect):**
 1. `apps/scraping/tasks.py::run_campaign_scrape` — wraps the Playwright scraper, streams `Lead` rows.
-2. `apps/analysis/tasks.py::analyze_lead` — scores the lead's existing site → `Lead.site_score` + `Lead.site_issues`.
+2. `apps/analysis/tasks.py::analyze_lead` — scores the lead's existing site → `Lead.site_score` + `Lead.site_issues` (+ `Lead.design_*`), and records the full evidence as a `SiteAnalysis` row.
 3. `apps/generation/tasks.py::generate_mockup` — renders a replacement-site `Mockup`, hosted at `/site/<token>/`.
 4. `apps/outreach/tasks.py` — `send_offer` (email) / `send_sms` / `place_call`, routed by `outreach_lead`.
 5. `apps/upsell/` — injects real deliverables (schema/GA4/chat) into a mockup + offer catalog.
@@ -74,13 +74,65 @@ Every external service (email, SMS, voice, LLM, image) is behind an adapter with
 
 `OUTREACH_DRY_RUN` (default `True`) forces the console providers regardless of `EMAIL_PROVIDER`/`SMS_PROVIDER`/`VOICE_PROVIDER` — **nothing is actually sent until it's `0` AND a real provider is configured.** When adding a new external integration, follow this pattern: base class + console/stub default + factory reading a settings switch, guarded by the dry-run flag.
 
+### Analysis (two stages, both persisted)
+
+`analyze_lead` runs two independent stages and stores one `SiteAnalysis` row per run
+(`apps/analysis/models.py`) — history, not overwrite:
+
+- Stage 1, `scoring.py` — HTML heuristics. Besides `score`/`issues`, `SiteReport.checks` carries a
+  per-check breakdown (key/label/weight/earned/passed/issue) — that's what explains the number on
+  the dashboard. Add a check → add it to `WEIGHTS` **and** `CHECK_LABELS`.
+- Stage 2, `design_review.py` — AI visual review, always judged on the **homepage**
+  (`homepage_url()` strips path/query, since `Lead.website` often points at a deep link) and on
+  the **whole page**: `apps.generation.capture.capture_page` shoots it end to end and slices it
+  into tiles, all of which go to the model. The full PNG lands on `SiteAnalysis.screenshot` and
+  the tile paths on `SiteAnalysis.tiles` (MEDIA_ROOT) even when the AI half is unavailable, so
+  the score can always be traced back to what was actually seen.
+
+`Lead.site_score`/`Lead.design_score` stay as denormalized "latest" values for the leads table.
+Read the runs via `/api/leads/<id>/analyses/` or `/api/analyses/?lead=`; the dashboard renders them
+at `/leads/:leadId/analysis`.
+
 ### Generation (mockups)
 
-One template per business category, name/contact swapped in — see `apps/generation/render.py::detect_category` (keyword match on `Lead.place_type`, falls back to `universal`). Templates in `templates/sites/` extend `base_site.html`, overriding only the `fonts`/`palette` blocks (design direction came from the `ui-ux-pro-max` skill). `Mockup.public_token` gives each a public URL served by `apps/generation/views.py::public_site` — this is the landing target for SMS/email links. Tiers: `template` (0 credits), `ai_image`, `ai_build` (credits in `Mockup.TIER_CREDITS`).
+Tiers, credits in `Mockup.TIER_CREDITS`: `template` (0), `ai_brand` (10), `ai_build` (20).
+`Mockup.public_token` gives each a public URL served by
+`apps/generation/views.py::public_site` — the landing target for SMS/email links.
+
+**`template`** — one template per business category, name/contact swapped in. See
+`render.py::detect_category` (keyword match on `Lead.place_type`, falls back to
+`universal`). Templates in `templates/sites/` extend `base_site.html`, overriding only the
+`fonts`/`palette` blocks. All copy is constant — this tier knows nothing about the lead's
+real business. It is the fallback every other tier degrades into.
+
+**`ai_brand`** — brand-aware rebuild, four steps and exactly one AI call:
+
+1. `capture.py` — full-page retina screenshot of the lead's homepage, sliced into
+   overlapping tiles. Tiles exist because a vision API downscales one tall image until its
+   text is unreadable. `plan_tiles` is pure and is where the arithmetic is tested.
+   Analysis uses this same module.
+2. `assets.py` — downloads the real logo and photo *files* by URL from the captured
+   post-JS HTML. A screenshot cannot supply usable assets, only pixels.
+3. `brief.py` — the one model call: page tiles + asset thumbnails + text dump + verified
+   Maps contact facts + `design_catalog.py` → a strict-JSON `DesignBrief`. `validate()`
+   forces the reply into something renderable (unknown palette → category default,
+   unknown section type → dropped) and records every correction in `substitutions`.
+4. `brief_render.py` — renders the brief through `templates/sites/brief_site.html` and its
+   section partials. **The model never writes markup**, so a weak brief yields a plain
+   page, never a broken one. Every section has a photo-free variant, which is also the
+   normal path for leads with no website.
+
+`design_catalog.py` is static repo data (12 palettes, 8 font pairings, 5 styles) distilled
+from the `ui-ux-pro-max` skill — that skill is a Claude Code skill and cannot be called
+from a Celery worker, so its output is baked in. Add a section type → add it to
+`SECTION_VARIANTS`, `SECTION_SLOTS` and `SECTION_TEMPLATES`, and write the partial.
+
+Field labels on the rendered page follow `DesignBrief.lang`, which the model reports
+alongside the copy it wrote; unknown codes fall back to English.
 
 ### Config & data
 
-- Settings are env-driven via `django-environ` (`.env`, see `.env.example`). **DB defaults to local SQLite**; set `DATABASE_URL` to a Postgres URL for prod.
+- Settings are env-driven via `django-environ` (`.env`, see `.env.example`). The backend is **PostgreSQL-only**; set `DATABASE_URL` for local/dev/prod.
 - Celery app is `config/celery.py`, exposed as `config.celery_app`; broker/backend are Redis by default. `CELERY_TASK_ALWAYS_EAGER=1` runs tasks inline (used in some manual checks; tests call tasks directly).
 - `Lead.status` and `Campaign.Status` are `TextChoices` enums that track pipeline position (scraped → analyzed → generated → contacted → …). Tasks advance them.
 

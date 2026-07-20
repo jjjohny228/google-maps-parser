@@ -1,0 +1,26 @@
+{% comment %}Services. Variants: cards, list, numbered. Text only — no image slots.{% endcomment %}
+<section id="services">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ section.heading }}</h2>
+      {% if section.body %}<p>{{ section.body }}</p>{% endif %}
+    </div>
+    {% if section.variant == "list" %}
+    <div>
+      {% for item in section.items %}
+      <div class="info-row"><span>{{ item.title }}</span><span>{{ item.body }}</span></div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="grid{% if section.items|length == 2 %} two{% endif %}">
+      {% for item in section.items %}
+      <div class="card">
+        {% if section.variant == "numbered" %}<div class="num">{{ forloop.counter|stringformat:"02d" }}</div>{% endif %}
+        <h3>{{ item.title }}</h3>
+        {% if item.body %}<p>{{ item.body }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>

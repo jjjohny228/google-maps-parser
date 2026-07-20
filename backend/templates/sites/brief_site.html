@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ name }}{% if city %} — {{ city }}{% endif %}</title>
+<meta name="description" content="{{ meta_description }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{ fonts_css_url }}">
+<style>
+  :root {
+{{ root_vars|safe }}
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+{{ dark_vars|safe }}
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: var(--font-body); line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-head); line-height: 1.12; margin: 0 0 .45em; font-weight: var(--hero-weight); }
+  h1 { font-size: clamp(2.3rem, 5.6vw, 4rem); letter-spacing: -0.02em; }
+  h2 { font-size: clamp(1.6rem, 3.4vw, 2.4rem); letter-spacing: -0.01em; }
+  h3 { font-size: 1.18rem; }
+  p { margin: 0 0 1rem; color: var(--muted-fg); }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  section { padding: calc(clamp(48px, 8vw, 92px) * var(--space)) 0; }
+  .section-head { max-width: 62ch; margin-bottom: calc(36px * var(--space)); }
+  .btn {
+    display: inline-block; cursor: pointer; border: none;
+    background: var(--primary); color: var(--bg); font-weight: 600;
+    padding: 14px 28px; border-radius: calc(var(--radius) * 2); text-decoration: none;
+    transition: transform .18s ease, opacity .18s ease;
+  }
+  .btn:hover { transform: translateY(-2px); opacity: .93; }
+  .btn.ghost { background: transparent; color: var(--fg); border: 1.5px solid var(--border); }
+  .actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 28px; }
+
+  header.site {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: saturate(150%) blur(8px);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-head); font-weight: 700; font-size: 1.12rem; }
+  .brand img { height: 38px; width: auto; border-radius: 6px; }
+  .brand small { display: block; font-family: var(--font-body); font-weight: 500; font-size: .68rem;
+    color: var(--muted-fg); letter-spacing: .12em; text-transform: uppercase; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: calc(40px * var(--space)); align-items: center; }
+  .grid { display: grid; gap: 22px; grid-template-columns: repeat(3, 1fr); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) { .split, .grid, .grid.two { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow);
+  }
+  .card .num { font-family: var(--font-head); font-size: 1.3rem; color: var(--primary); margin-bottom: 10px; }
+  /* A fixed ratio: the lead's own photos are any shape at all, and a tall portrait would
+     otherwise stretch its section into a column of empty space. */
+  .media { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); aspect-ratio: 4 / 3; }
+  .media img { width: 100%; height: 100%; object-fit: cover; }
+  .info-row { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+  .info-row:last-child { border-bottom: none; }
+  .info-row span:first-child { color: var(--muted-fg); }
+  .info-row span:last-child { font-weight: 600; text-align: right; }
+
+  .hero { position: relative; padding: calc(clamp(64px, 12vw, 150px) * var(--space)) 0; }
+  .hero.plain { background:
+    radial-gradient(1200px 520px at 82% -10%, color-mix(in srgb, var(--primary) 20%, transparent), transparent),
+    radial-gradient(900px 500px at 0% 8%, color-mix(in srgb, var(--secondary) 14%, transparent), transparent); }
+  .hero.full-bleed { color: #fff; }
+  .hero.full-bleed .bg { position: absolute; inset: 0; z-index: 0; aspect-ratio: auto; }
+  .hero.full-bleed .bg img { width: 100%; height: 100%; object-fit: cover; }
+  .hero.full-bleed .bg::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
+  .hero.full-bleed .wrap { position: relative; z-index: 1; }
+  .hero.full-bleed p { color: rgb(255 255 255 / .86); }
+  .hero.centered { text-align: center; }
+  .hero.centered .actions { justify-content: center; }
+  .hero p.lead { font-size: 1.18rem; max-width: 56ch; }
+  .hero.centered p.lead { margin-left: auto; margin-right: auto; }
+  .kicker { display: inline-block; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+    font-size: .76rem; color: var(--primary); margin-bottom: 16px; }
+
+  .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .gallery-grid .media { aspect-ratio: 4 / 3; }
+  .gallery-strip { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 8px; }
+  .gallery-strip .media { flex: 0 0 320px; aspect-ratio: 4 / 3; }
+  @media (max-width: 860px) { .gallery-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .quote { font-family: var(--font-head); font-size: clamp(1.3rem, 2.6vw, 1.9rem); line-height: 1.35; color: var(--fg); max-width: 40ch; }
+  .quote-author { color: var(--muted-fg); font-size: .92rem; margin-top: 14px; }
+
+  .cta-band {
+    background: var(--primary); color: var(--bg);
+    border-radius: calc(var(--radius) + 8px); padding: calc(clamp(36px, 6vw, 68px) * var(--space)); text-align: center;
+  }
+  .cta-band h2 { color: var(--bg); }
+  .cta-band p { color: color-mix(in srgb, var(--bg) 84%, transparent); max-width: 48ch; margin: 0 auto 24px; }
+  .cta-band .btn { background: var(--bg); color: var(--primary); }
+  .cta.boxed .cta-band { border: 1px solid var(--border); background: var(--surface); color: var(--fg); }
+  .cta.boxed .cta-band h2 { color: var(--fg); }
+  .cta.boxed .cta-band p { color: var(--muted-fg); }
+  .cta.boxed .cta-band .btn { background: var(--primary); color: var(--bg); }
+
+  footer.site { border-top: 1px solid var(--border); padding: 40px 0; color: var(--muted-fg); font-size: .92rem; }
+  footer.site .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <div class="brand">
+        {% if logo_url %}<img src="{{ logo_url }}" alt="{{ name }} logo">{% endif %}
+        <span>{{ name }}<small>{{ category_label }}</small></span>
+      </div>
+      {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ primary_cta }}</a>{% endif %}
+    </div>
+  </header>
+
+  {% for section in sections %}{% include section.template %}{% endfor %}
+
+  <footer class="site">
+    <div class="wrap">
+      <div>© {{ year }} {{ name }}{% if city %} · {{ city }}{% endif %}</div>
+      <div>{{ address }}</div>
+    </div>
+  </footer>
+</body>
+</html>

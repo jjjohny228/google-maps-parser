@@ -17,6 +17,7 @@ dependencies = [
     "requests>=2.32",
     "aiohttp>=3.12",
     "openpyxl>=3.1",
+    "pillow>=12.3.0",
 ]
 
 [dependency-groups]
@@ -30,7 +31,7 @@ dev = [
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-extend-exclude = ["*/migrations/*", ".venv", "frontend"]
+extend-exclude = ["*/migrations/*", ".venv", "frontend", "backend/staticfiles", "backend/media"]
 
 [tool.ruff.lint]
 select = [
@@ -47,7 +48,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"config/settings.py" = ["F405", "F403"]
+"backend/config/settings.py" = ["F405", "F403"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["apps", "config", "scraper"]
