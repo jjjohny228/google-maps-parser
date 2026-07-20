@@ -49,6 +49,12 @@ Plan: `~/.claude/plans/senior-python-mighty-deer.md`
 - [ ] Thread `place_url` through `scrape_places` on_place so leads dedupe by URL, not name+address.
 - [x] M2 analysis: store extracted site content (screenshot/tiles/text/assets) for mockups — `SiteContent` + `ExtractedAsset`.
 - [ ] Open-graph / more site templates; more categories beyond restaurant/dental/universal.
+- [ ] **Geolocation → mockup map.** Coordinates are already in the Maps listing URL
+      (`.../@<lat>,<lng>,<zoom>z/...`) the scraper opens — parse `@lat,lng` in
+      `scraper/maps.py`, add `latitude`/`longitude` to the `Place` dataclass and to `Lead`
+      (via `Lead.from_place`), then surface it in the `hours_location` section. A rendered
+      map (Google Static Maps image or Maps Embed iframe) needs a Google Maps API key +
+      billing; a keyless "Open in Google Maps" link is the fallback if we skip that.
 - [ ] Track opens/clicks/replies → update `OutreachAttempt` status (webhooks).
 
 ## 5. Compliance (blocker before ANY real outreach)
