@@ -24,10 +24,22 @@ def _abs(path: str) -> str:
     return f"{settings.PLATFORM_BASE_URL.rstrip('/')}{path}"
 
 
+def _media_abs(rel_path: str) -> str:
+    """Absolute URL for a MEDIA_ROOT-relative file (the mockup preview screenshot)."""
+    media = settings.MEDIA_URL.rstrip("/")
+    return _abs(f"{media}/{rel_path.lstrip('/')}")
+
+
 def build_offer_email(lead, mockup, to_email: str) -> dict:
-    """Return dict(subject, html, text, headers) for one lead."""
+    """Return dict(subject, html, text, headers) for one lead.
+
+    `mockup` may be None (preview before a mockup exists) — the example block and its
+    screenshot are then simply omitted. The email is built from the lead's analysis issues
+    either way, so it can be judged before generation.
+    """
     issues = (lead.site_issues or [])[:3]
-    mockup_url = _abs(mockup.get_public_url())
+    mockup_url = _abs(mockup.get_public_url()) if mockup else ""
+    screenshot_url = _media_abs(mockup.screenshot) if mockup and mockup.screenshot else ""
     unsub_url = _abs(
         reverse("outreach:unsubscribe", args=[make_unsubscribe_token(to_email, lead.id)])
     )
@@ -42,6 +54,7 @@ def build_offer_email(lead, mockup, to_email: str) -> dict:
         "issues": issues,
         "has_website": lead.has_website,
         "mockup_url": mockup_url,
+        "screenshot_url": screenshot_url,
         "unsubscribe_url": unsub_url,
         "sender_name": settings.OUTREACH_FROM_NAME,
         "physical_address": settings.OUTREACH_PHYSICAL_ADDRESS,

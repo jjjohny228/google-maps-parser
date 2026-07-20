@@ -22,9 +22,19 @@
     </ul>
     {% endif %}
 
+    {% if mockup_url %}
     <p style="font-size:16px;line-height:1.6;">
-      So I put together a fresh homepage for you — no charge to look:
+      So I put together a fresh homepage for you — here's how it could look:
     </p>
+
+    {% if screenshot_url %}
+    <p style="text-align:center;margin:24px 0;">
+      <a href="{{ mockup_url }}">
+        <img src="{{ screenshot_url }}" alt="Homepage preview for {{ business }}" width="520"
+          style="width:100%;max-width:520px;border-radius:12px;border:1px solid #e5e7eb;">
+      </a>
+    </p>
+    {% endif %}
 
     <p style="text-align:center;margin:28px 0;">
       <a href="{{ mockup_url }}" style="background:#4f46e5;color:#ffffff;text-decoration:none;
@@ -32,6 +42,7 @@
         See your new homepage
       </a>
     </p>
+    {% endif %}
 
     <p style="font-size:16px;line-height:1.6;">
       If you like it, I can have it live this week and help with Google visibility and analytics.

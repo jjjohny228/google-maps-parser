@@ -4,8 +4,8 @@ Hi {{ business }} team,
 {% for issue in issues %}
 - {{ issue }}{% endfor %}
 
-So I put together a fresh homepage for you — no charge to look:
-{{ mockup_url }}
+{% if mockup_url %}So I put together a fresh homepage for you — no charge to look:
+{{ mockup_url }}{% endif %}
 
 If you like it, I can have it live this week and help with Google visibility and analytics. Just reply and let me know.
 

@@ -141,6 +141,31 @@ class LeadApiTests(TestCase):
         self.assertEqual(resp.status_code, 202)
         delayed.assert_called_once()
 
+    def test_email_preview_without_mockup_or_address(self):
+        resp = self.client.get(f"/api/leads/{self.lead.id}/email-preview/")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertFalse(data["ready"])
+        self.assertIn("no email address on the lead", data["blockers"])
+        self.assertIn("no mockup generated yet", data["blockers"])
+        # The pitch still renders off the analysis issues, so it can be judged early.
+        self.assertIn("No HTTPS", data["html"])
+        self.assertTrue(data["subject"])
+
+    def test_email_preview_ready_with_mockup_and_email(self):
+        from apps.generation.models import Mockup
+
+        self.lead.email = "owner@biz.de"
+        self.lead.has_website = True
+        self.lead.save()
+        mockup = Mockup.objects.create(lead=self.lead, tier="template", html="<h1>hi</h1>")
+        resp = self.client.get(f"/api/leads/{self.lead.id}/email-preview/")
+        data = resp.json()
+        self.assertTrue(data["ready"])
+        self.assertEqual(data["blockers"], [])
+        self.assertEqual(data["to"], "owner@biz.de")
+        self.assertIn(str(mockup.public_token), data["html"])
+
 
 class SiteAnalysisApiTests(TestCase):
     def setUp(self):

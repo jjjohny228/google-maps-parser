@@ -15,8 +15,9 @@ from apps.api.serializers import (
 from apps.campaigns.models import Campaign, GenerationTier
 from apps.generation.tasks import generate_mockup
 from apps.leads.models import Lead
-from apps.outreach.models import OutreachAttempt
-from apps.outreach.tasks import outreach_lead, send_campaign_offers
+from apps.outreach.emails import build_offer_email
+from apps.outreach.models import OutreachAttempt, Suppression
+from apps.outreach.tasks import first_email, outreach_lead, send_campaign_offers
 from apps.scraping.tasks import run_campaign_scrape
 
 
@@ -94,6 +95,40 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         """Every analysis run for this lead, newest first."""
         qs = SiteAnalysis.objects.filter(lead_id=pk).select_related("lead")
         return Response(SiteAnalysisSerializer(qs, many=True, context={"request": request}).data)
+
+    @action(detail=True, methods=["get"], url_path="email-preview")
+    def email_preview(self, request, pk=None):
+        """Build the offer email for this lead without sending it, so it can be judged.
+
+        Composed from the lead's analysis issues + the offer + the generated mockup preview.
+        `ready` says whether a real send would go out; `blockers` lists what is missing
+        (no email address, no mockup yet) without stopping the preview from rendering.
+        """
+        lead = self.get_object()
+        to_email = first_email(lead.email)
+        mockup = lead.mockups.first()
+        email = build_offer_email(lead, mockup, to_email or "preview@example.com")
+
+        blockers = []
+        if not to_email:
+            blockers.append("no email address on the lead")
+        if mockup is None:
+            blockers.append("no mockup generated yet")
+        if to_email and Suppression.is_suppressed(to_email):
+            blockers.append("email is on the suppression list")
+
+        return Response(
+            {
+                "lead_id": lead.id,
+                "to": to_email,
+                "subject": email["subject"],
+                "html": email["html"],
+                "text": email["text"],
+                "mockup_url": mockup.get_public_url() if mockup else None,
+                "ready": not blockers,
+                "blockers": blockers,
+            }
+        )
 
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):

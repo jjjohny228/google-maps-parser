@@ -120,6 +120,22 @@ export function listLeadAnalyses(leadId: number): Promise<SiteAnalysis[]> {
   return fetch(`/api/leads/${leadId}/analyses/`).then((r) => json<SiteAnalysis[]>(r));
 }
 
+/** The offer email composed for a lead (analysis issues + pitch + mockup preview). */
+export interface EmailPreview {
+  lead_id: number;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  mockup_url: string | null;
+  ready: boolean;
+  blockers: string[];
+}
+
+export function getEmailPreview(leadId: number): Promise<EmailPreview> {
+  return fetch(`/api/leads/${leadId}/email-preview/`).then((r) => json<EmailPreview>(r));
+}
+
 export function runLeadStage(leadId: number, stage: Stage): Promise<{ status: string }> {
   return fetch(`/api/leads/${leadId}/${stage}/`, { method: "POST" }).then((r) => json(r));
 }

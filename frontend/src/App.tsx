@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
+import { EmailPreviewPage } from "./EmailPreviewPage";
 import { LeadAnalysisPage } from "./LeadAnalysisPage";
 import {
   type Campaign,
@@ -246,6 +247,7 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
               <th>Status</th>
               <th>Analysis</th>
               <th>Mockup</th>
+              <th>Email</th>
             </tr>
           </thead>
           <tbody>
@@ -287,6 +289,9 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
                   ) : (
                     "—"
                   )}
+                </td>
+                <td>
+                  <Link to={`/leads/${lead.id}/email`}>preview</Link>
                 </td>
               </tr>
             ))}
@@ -360,6 +365,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Dashboard />} />
       <Route path="/leads/:leadId/analysis" element={<LeadAnalysisPage />} />
+      <Route path="/leads/:leadId/email" element={<EmailPreviewPage />} />
     </Routes>
   );
 }
