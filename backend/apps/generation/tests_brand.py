@@ -383,6 +383,61 @@ class BriefRenderTests(TestCase):
         self.assertIn(PALETTES["clinical-teal"]["light"]["primary"], html)
 
 
+class BriefPayloadTests(TestCase):
+    def setUp(self):
+        from apps.generation.models import ExtractedAsset, SiteContent
+
+        self.campaign = Campaign.objects.create(name="C", query="q", total=1)
+        self.lead = Lead.objects.create(campaign=self.campaign, name="Biz", website="https://x.de")
+        self.content = SiteContent.objects.create(lead=self.lead, ok=True)
+        self.ExtractedAsset = ExtractedAsset
+
+    def _asset(self, kind, name):
+        from django.core.files.base import ContentFile
+
+        asset = self.ExtractedAsset(content=self.content, source_url="https://x.de/a", kind=kind)
+        asset.file.save(name, ContentFile(b"IMG"), save=True)
+        return asset
+
+    def test_asset_urls_are_absolute_for_the_screenshot_render(self):
+        """Relative /media URLs render broken under Playwright set_content (no base URL)."""
+        logo = self._asset("logo", "logo.png")
+        payload, asset_urls, logo_url = tasks._brief_payload(self.lead, self.content)
+        self.assertTrue(logo_url.startswith("http://"))
+        self.assertTrue(asset_urls[logo.id].startswith("http://"))
+        for asset in (logo,):
+            asset.file.delete(save=False)
+
+    def test_logo_without_a_file_is_dropped_not_rendered_broken(self):
+        # A logo row whose file is missing must not reach the page as a broken <img>.
+        self.ExtractedAsset.objects.create(
+            content=self.content, source_url="https://x.de/logo", kind="logo"
+        )
+        _payload, asset_urls, logo_url = tasks._brief_payload(self.lead, self.content)
+        self.assertEqual(logo_url, "")
+        self.assertEqual(asset_urls, {})
+
+
+class LocalizeMediaTests(TestCase):
+    @override_settings(
+        PLATFORM_BASE_URL="http://localhost:8000", MEDIA_URL="/media/", MEDIA_ROOT="/srv/media"
+    )
+    def test_hosted_media_urls_become_file_uris(self):
+        from apps.generation.screenshot import _localize_media
+
+        html = '<img src="http://localhost:8000/media/content/a.jpg">'
+        out = _localize_media(html)
+        self.assertIn("file:///srv/media/content/a.jpg", out)
+        self.assertNotIn("http://localhost:8000/media", out)
+
+    @override_settings(PLATFORM_BASE_URL="http://localhost:8000", MEDIA_URL="/media/")
+    def test_external_and_relative_urls_are_left_alone(self):
+        from apps.generation.screenshot import _localize_media
+
+        html = '<img src="https://fonts.example/x.css"><img src="/other/y.png">'
+        self.assertEqual(_localize_media(html), html)
+
+
 class GenerateMockupBrandTests(TestCase):
     def setUp(self):
         self.campaign = Campaign.objects.create(name="C", query="dentist berlin", total=5)

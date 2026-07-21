@@ -37,6 +37,19 @@ def _read_tiles(content) -> list[bytes]:
     return tiles
 
 
+def _abs_media(url: str) -> str:
+    """Absolute URL for a media file.
+
+    The mockup HTML is screenshotted via Playwright `set_content`, which has no base URL,
+    so a relative `/media/...` src resolves against nothing and the image (e.g. the logo)
+    renders broken — and that break gets baked into the preview PNG and the offer email.
+    Absolute URLs load in both the screenshot render and the Django-hosted public page.
+    """
+    if not url or url.startswith(("http://", "https://")):
+        return url
+    return f"{settings.PLATFORM_BASE_URL.rstrip('/')}{url}"
+
+
 def _brief_payload(lead, content) -> tuple[dict, dict[int, str], str]:
     """Assemble the model payload plus the id→url maps the renderer will need."""
     assets_payload: list[dict] = []
@@ -45,9 +58,14 @@ def _brief_payload(lead, content) -> tuple[dict, dict[int, str], str]:
 
     if content is not None:
         for asset in content.assets.all():
-            asset_urls[asset.id] = asset.file.url
+            # Only assets whose file is actually present reach the page: a logo we failed
+            # to fetch (or whose file was later cleared) is dropped, never rendered as a
+            # broken image on the site or in the offer email screenshot.
+            if not asset.file or not asset.file.storage.exists(asset.file.name):
+                continue
+            asset_urls[asset.id] = _abs_media(asset.file.url)
             if asset.kind == "logo" and not logo_url:
-                logo_url = asset.file.url
+                logo_url = _abs_media(asset.file.url)
             entry = {"id": asset.id, "kind": asset.kind}
             if asset.thumbnail:
                 try:
