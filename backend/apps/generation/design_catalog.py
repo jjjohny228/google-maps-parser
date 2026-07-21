@@ -472,26 +472,28 @@ CATEGORY_DEFAULTS: dict[str, dict[str, str]] = {
 # Section types the brief may use, with their permitted layout variants. The first
 # variant of each type is the fallback when the model names one that does not exist.
 SECTION_VARIANTS: dict[str, tuple[str, ...]] = {
-    "hero": ("split", "centered", "full-bleed"),
-    "services": ("cards", "list", "numbered"),
-    "gallery": ("grid", "strip"),
+    "hero": ("split", "centered", "full"),
     "about": ("side-image", "centered-text"),
-    "testimonials": ("cards", "quote"),
-    "hours_location": ("split", "stacked"),
-    "cta": ("banner", "boxed"),
-    "contact": ("split", "stacked"),
+    "services": ("cards", "numbered", "list"),
+    "team": ("cards",),
+    "gallery": ("grid",),
+    "reviews": ("band",),
+    "hours_location": ("split",),
+    "contact": ("split",),
+    "cta": ("banner",),
 }
 
 # Which asset slots each section type can fill, and how many images it takes.
 SECTION_SLOTS: dict[str, dict[str, int]] = {
     "hero": {"hero_bg": 1, "hero_side": 1},
-    "gallery": {"gallery": 6},
     "about": {"about_side": 1},
+    "team": {"team": 4},
+    "gallery": {"gallery": 6},
     "services": {},
-    "testimonials": {},
+    "reviews": {},
     "hours_location": {},
-    "cta": {},
     "contact": {},
+    "cta": {},
 }
 
 

@@ -382,6 +382,77 @@ class BriefRenderTests(TestCase):
         html = render_brief(self.lead, self._brief(palette_key="ghost"), {})
         self.assertIn(PALETTES["clinical-teal"]["light"]["primary"], html)
 
+    def test_extracted_colors_override_the_catalog_palette(self):
+        from apps.generation.palette import build_palette
+
+        brief = self._brief(colors=build_palette("#C2410C"))
+        html = render_brief(self.lead, brief, {})
+        self.assertIn("#C2410C", html)  # extracted accent as primary
+        self.assertIn("#F5F0E8", html)  # editorial cream base
+        self.assertNotIn(PALETTES["dental-sky"]["light"]["primary"], html)
+
+    def test_team_section_renders_members_and_monogram_fallback(self):
+        brief = self._brief(
+            sections=[
+                {
+                    "type": "team",
+                    "variant": "cards",
+                    "heading": "Team",
+                    "body": "",
+                    "cta": "",
+                    "items": [
+                        {"title": "Anna", "body": "Owner"},
+                        {"title": "Bob", "body": "Stylist"},
+                    ],
+                    "assets": {"team": [7]},
+                },
+            ]
+        )
+        html = render_brief(self.lead, brief, {7: "/media/anna.jpg"})
+        self.assertIn("Anna", html)
+        self.assertIn('src="/media/anna.jpg"', html)  # first member gets the photo
+        self.assertIn(">B<", html)  # second falls back to a monogram
+
+    def test_reviews_section_shows_real_rating_only_when_present(self):
+        self.lead.reviews_average = 4.7
+        self.lead.reviews_count = 88
+        self.lead.save()
+        brief = self._brief(
+            sections=[
+                {
+                    "type": "reviews",
+                    "variant": "band",
+                    "heading": "Bewertet",
+                    "body": "",
+                    "cta": "",
+                    "items": [],
+                    "assets": {},
+                }
+            ]
+        )
+        html = render_brief(self.lead, brief, {})
+        self.assertIn("4.7", html)
+        self.assertIn("88", html)
+
+    def test_reviews_section_omitted_without_a_rating(self):
+        self.lead.reviews_average = None
+        self.lead.save()
+        brief = self._brief(
+            sections=[
+                {
+                    "type": "reviews",
+                    "variant": "band",
+                    "heading": "Bewertet",
+                    "body": "",
+                    "cta": "",
+                    "items": [],
+                    "assets": {},
+                }
+            ]
+        )
+        html = render_brief(self.lead, brief, {})
+        self.assertNotIn('<section id="reviews"', html)  # class is in CSS, section is not
+
 
 class BriefPayloadTests(TestCase):
     def setUp(self):
@@ -499,3 +570,50 @@ class GenerateMockupBrandTests(TestCase):
         ):
             tasks.generate_mockup(self.lead.id, tier=GenerationTier.AI_BRAND)
         self.assertEqual(Mockup.objects.filter(lead=self.lead).count(), 1)
+
+
+class PaletteExtractionTests(TestCase):
+    @staticmethod
+    def _png(rgb, size=(80, 80)):
+        import io
+
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", size, rgb).save(buf, "PNG")
+        return buf.getvalue()
+
+    def test_saturated_source_yields_that_accent(self):
+        from apps.generation.palette import extract_accent
+
+        accent = extract_accent(self._png((0xC2, 0x41, 0x0C)))  # burnt orange
+        self.assertIsNotNone(accent)
+        self.assertTrue(accent.startswith("#"))
+
+    def test_greyscale_source_yields_no_accent(self):
+        from apps.generation.palette import extract_accent
+
+        self.assertIsNone(extract_accent(self._png((30, 30, 30))))
+        self.assertIsNone(extract_accent(self._png((240, 240, 240))))
+
+    def test_build_palette_keeps_editorial_neutrals(self):
+        from apps.generation.palette import build_palette
+
+        pal = build_palette("#C2410C")
+        self.assertEqual(pal["source"], "extracted")
+        self.assertEqual(pal["light"]["primary"], "#C2410C")
+        self.assertEqual(pal["light"]["bg"], "#F5F0E8")  # cream base, not the accent
+        self.assertEqual(pal["dark"]["bg"], "#1C1C1A")
+
+    def test_build_palette_falls_back_to_default_accent(self):
+        from apps.generation.palette import DEFAULT_ACCENT, build_palette
+
+        pal = build_palette(None)
+        self.assertEqual(pal["source"], "default")
+        self.assertEqual(pal["light"]["primary"], DEFAULT_ACCENT)
+
+    def test_on_primary_is_readable(self):
+        from apps.generation.palette import build_palette
+
+        self.assertEqual(build_palette("#1C1C1A")["on_primary_light"], "#FFFFFF")
+        self.assertEqual(build_palette("#F5D000")["on_primary_light"], "#1C1C1A")

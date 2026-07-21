@@ -1,18 +1,24 @@
-{% comment %}About. Variants: side-image, centered-text. Drops to centred text when the
-assigned image is missing.{% endcomment %}
+{% comment %}About. Variants: side-image, centered-text. Drops to centred text with no image
+when the about_side slot is empty.{% endcomment %}
 <section id="about">
-  <div class="wrap{% if section.variant == 'side-image' and section.assets.about_side %} split{% endif %}">
-    <div{% if section.variant == "centered-text" or not section.assets.about_side %} class="section-head" style="margin: 0 auto; text-align: center;"{% endif %}>
-      <h2>{{ section.heading }}</h2>
-      {% if section.body %}<p>{{ section.body }}</p>{% endif %}
-      {% if section.cta and phone %}
-      <div class="actions"{% if not section.assets.about_side %} style="justify-content: center;"{% endif %}>
-        <a class="btn" href="tel:{{ phone_href }}">{{ section.cta }}</a>
+  <div class="wrap">
+    {% if section.variant != "centered-text" and section.assets.about_side %}
+    <div class="about__grid">
+      <div class="about__media"><img src="{{ section.assets.about_side.0 }}" alt="{{ name }}"></div>
+      <div class="about__body">
+        {% if section.kicker %}<span class="label">{{ section.kicker }}</span>{% endif %}
+        <h2>{{ section.heading }}</h2>
+        {% if section.body %}<p>{{ section.body }}</p>{% endif %}
+        {% if section.cta and phone %}<div class="actions"><a class="btn" href="tel:{{ phone_href }}">{{ section.cta }}</a></div>{% endif %}
       </div>
-      {% endif %}
     </div>
-    {% if section.variant == "side-image" and section.assets.about_side %}
-    <div class="media"><img src="{{ section.assets.about_side.0 }}" alt="{{ name }}" loading="lazy"></div>
+    {% else %}
+    <div class="section-head" style="margin:0 auto;text-align:center;max-width:60ch;">
+      {% if section.kicker %}<span class="label">{{ section.kicker }}</span>{% endif %}
+      <h2>{{ section.heading }}</h2>
+      {% if section.body %}<p style="margin-top:18px;">{{ section.body }}</p>{% endif %}
+      {% if section.cta and phone %}<div class="actions" style="justify-content:center;"><a class="btn" href="tel:{{ phone_href }}">{{ section.cta }}</a></div>{% endif %}
+    </div>
     {% endif %}
   </div>
 </section>

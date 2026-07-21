@@ -1,7 +1,8 @@
-{% comment %}Closing call to action. Variants: banner (filled), boxed (outlined surface).{% endcomment %}
-<section class="cta {% if section.variant == 'boxed' %}boxed{% else %}banner{% endif %}">
+{% comment %}Closing call to action.{% endcomment %}
+<section>
   <div class="wrap">
-    <div class="cta-band">
+    <div class="cta__band">
+      {% if section.kicker %}<span class="label" style="color:color-mix(in srgb, var(--on-primary) 80%, transparent);">{{ section.kicker }}</span>{% endif %}
       <h2>{{ section.heading }}</h2>
       {% if section.body %}<p>{{ section.body }}</p>{% endif %}
       {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a>{% endif %}

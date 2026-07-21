@@ -1,19 +1,23 @@
-{% comment %}Hours and location. Variants: split, stacked. Facts come from the Lead
-(Google Maps), never from the model — a misread digit is worse than no phone number.{% endcomment %}
+{% comment %}Hours & location. Facts come from the Lead (Google Maps), never the model.
+No embedded map (needs a paid Maps key) — an "open in Google Maps" link instead.{% endcomment %}
 <section id="hours">
-  <div class="wrap{% if section.variant != 'stacked' %} split{% endif %}">
-    <div>
-      <h2>{{ section.heading }}</h2>
-      {% if section.body %}<p>{{ section.body }}</p>{% endif %}
-      {% if phone %}
-      <div class="actions"><a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a></div>
-      {% endif %}
-    </div>
-    <div>
-      {% if address %}<div class="info-row"><span>{{ labels.address }}</span><span>{{ address }}</span></div>{% endif %}
-      {% if phone %}<div class="info-row"><span>{{ labels.phone }}</span><span>{{ phone }}</span></div>{% endif %}
-      {% if hours %}<div class="info-row"><span>{{ labels.hours }}</span><span>{{ hours }}</span></div>{% endif %}
-      {% if rating %}<div class="info-row"><span>{{ labels.rating }}</span><span>{{ rating }} ★ ({{ reviews_count }})</span></div>{% endif %}
+  <div class="wrap">
+    <div class="info__grid">
+      <div>
+        {% if section.kicker %}<span class="label">{{ section.kicker }}</span>{% endif %}
+        <h2 style="color:var(--fg);">{{ section.heading }}</h2>
+        {% if section.body %}<p style="margin-top:16px;">{{ section.body }}</p>{% endif %}
+        <div class="actions">
+          {% if phone %}<a class="btn" href="tel:{{ phone_href }}">{{ section.cta|default:primary_cta }}</a>{% endif %}
+          {% if maps_url %}<a class="btn btn--ghost" href="{{ maps_url }}" target="_blank" rel="noopener">{{ labels.directions }}</a>{% endif %}
+        </div>
+      </div>
+      <div>
+        {% if address %}<div class="info-row"><span>{{ labels.address }}</span><span>{{ address }}</span></div>{% endif %}
+        {% if phone %}<div class="info-row"><span>{{ labels.phone }}</span><span>{{ phone }}</span></div>{% endif %}
+        {% if hours %}<div class="info-row"><span>{{ labels.hours }}</span><span>{{ hours }}</span></div>{% endif %}
+        {% if rating %}<div class="info-row"><span>{{ labels.rating }}</span><span>{{ rating }} ★ ({{ reviews_count }})</span></div>{% endif %}
+      </div>
     </div>
   </div>
 </section>

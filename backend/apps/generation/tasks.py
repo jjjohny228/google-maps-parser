@@ -16,8 +16,10 @@ from apps.generation.brief import build_brief
 from apps.generation.brief_render import render_brief
 from apps.generation.extract import extract_site_content
 from apps.generation.models import TIER_CREDITS, DesignBrief, Mockup
+from apps.generation.palette import build_palette, extract_accent
 from apps.generation.render import build_context, detect_category, render_mockup_html
 from apps.generation.screenshot import render_html_to_png
+from apps.leads.geo import detect_country_language
 from apps.leads.models import Lead
 from apps.upsell.enhancements import apply_enhancements
 
@@ -106,7 +108,11 @@ def _build_brand_html(lead) -> tuple[str, str, DesignBrief | None]:
         except Exception:
             logger.exception("Site extraction failed for lead %s", lead.id)
 
+    # Language from the business's country, so the copy is written in the local tongue.
+    _country, language = detect_country_language(lead.address)
+
     payload, asset_urls, logo_url = _brief_payload(lead, content)
+    payload["lead"]["language"] = language
     result = build_brief(payload, category=category, asset_ids=set(asset_urls))
     if result is None:
         logger.info("Design brief unavailable for lead %s; using template", lead.id)
@@ -118,7 +124,8 @@ def _build_brand_html(lead) -> tuple[str, str, DesignBrief | None]:
         style_key=result.style_key,
         palette_key=result.palette_key,
         font_pair_key=result.font_pair_key,
-        lang=result.lang,
+        lang=result.lang or language,
+        colors=_extract_palette(content),
         sections=result.sections,
         rationale=result.rationale,
         substitutions=result.substitutions,
@@ -132,6 +139,31 @@ def _build_brand_html(lead) -> tuple[str, str, DesignBrief | None]:
 
     html = render_brief(lead, brief, asset_urls, logo_url=logo_url)
     return category, html, brief
+
+
+def _extract_palette(content) -> dict:
+    """Editorial palette keyed off the lead's own accent: logo first, then the screenshot.
+
+    Always returns a palette (the editorial neutral base with a default warm accent when the
+    source is monochrome or absent), so the `ai_brand` tier never falls back to the old
+    catalog look.
+    """
+    accent = None
+    if content is not None:
+        logo = content.assets.filter(kind="logo").first()
+        if logo and logo.file:
+            try:
+                with logo.file.open("rb") as fh:
+                    accent = extract_accent(fh.read())
+            except Exception:
+                logger.warning("Logo colour read failed for content %s", content.pk)
+        if accent is None and content.screenshot:
+            try:
+                with content.screenshot.open("rb") as fh:
+                    accent = extract_accent(fh.read())
+            except Exception:
+                logger.warning("Screenshot colour read failed for content %s", content.pk)
+    return build_palette(accent)
 
 
 def _build_html(lead, tier: str) -> tuple[str, str, DesignBrief | None]:

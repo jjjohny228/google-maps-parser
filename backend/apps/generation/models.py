@@ -89,6 +89,11 @@ class DesignBrief(models.Model):
     lang = models.CharField(
         max_length=5, blank=True, help_text="Language the copy was written in; drives field labels"
     )
+    colors = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Palette extracted from the lead's own site (light/dark + accent)",
+    )
     sections = models.JSONField(default=list, blank=True, help_text="Validated section list")
     rationale = models.TextField(blank=True, default="")
     substitutions = models.JSONField(

@@ -22,19 +22,21 @@
     </ul>
     {% endif %}
 
-    {% if mockup_url %}
-    <p style="font-size:16px;line-height:1.6;">
-      So I put together a fresh homepage for you — here's how it could look:
-    </p>
-
     {% if screenshot_url %}
+    <p style="font-size:16px;line-height:1.6;">
+      So I put together a fresh homepage for you — here's how it could look (click to open it):
+    </p>
     <p style="text-align:center;margin:24px 0;">
       <a href="{{ mockup_url }}" target="_blank" rel="noopener">
         <img src="{{ screenshot_url }}" alt="Homepage preview for {{ business }}" width="520"
           style="width:100%;max-width:520px;border-radius:12px;border:1px solid #e5e7eb;">
       </a>
     </p>
-    {% endif %}
+    {% elif mockup_url %}
+    <p style="font-size:16px;line-height:1.6;">
+      So I put together a fresh homepage for you — take a look:
+      <a href="{{ mockup_url }}" target="_blank" rel="noopener" style="color:#4f46e5;">{{ mockup_url }}</a>
+    </p>
     {% endif %}
 
     <p style="font-size:16px;line-height:1.6;">

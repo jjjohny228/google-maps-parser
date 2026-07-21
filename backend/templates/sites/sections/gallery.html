@@ -1,17 +1,18 @@
-{% comment %}Gallery. Variants: grid, strip. Renders nothing when no photos survived —
-an empty gallery frame looks worse than no gallery.{% endcomment %}
+{% comment %}Gallery. Renders nothing without photos — an empty gallery frame looks worse
+than no gallery.{% endcomment %}
 {% if section.assets.gallery %}
 <section id="gallery" style="background: var(--surface);">
   <div class="wrap">
     {% if section.heading %}
     <div class="section-head">
+      {% if section.kicker %}<span class="label">{{ section.kicker }}</span>{% endif %}
       <h2>{{ section.heading }}</h2>
       {% if section.body %}<p>{{ section.body }}</p>{% endif %}
     </div>
     {% endif %}
-    <div class="{% if section.variant == 'strip' %}gallery-strip{% else %}gallery-grid{% endif %}">
+    <div class="gallery__grid">
       {% for url in section.assets.gallery %}
-      <div class="media"><img src="{{ url }}" alt="{{ name }}" loading="lazy"></div>
+      <div class="tile"><img src="{{ url }}" alt="{{ name }}" loading="lazy"></div>
       {% endfor %}
     </div>
   </div>

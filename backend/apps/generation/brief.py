@@ -91,24 +91,32 @@ Rules:
 - Reuse the real photos where they genuinely fit. A photo of the interior belongs in a
   hero or gallery, a document scan or a stock cliche belongs nowhere. Leaving a slot
   empty is better than filling it with a bad image.
-- Never invent facts. No made-up awards, prices, years in business or testimonials. If
-  the old site has no testimonials, do not include a testimonials section.
-- Write the copy yourself, in the language of the original site (or of the country the
-  business is in, when there is no site). Concrete and specific, no marketing filler.
-- Report that language as a two-letter code in `lang`. Field labels on the page are
-  rendered in it, so a German page with `lang: "en"` comes out half-English.
-- Pick the style, palette and font pair that suit THIS business, using the logo's colours
-  and the trade as your guide.
+- Never invent facts. No made-up awards, prices, years in business, or reviews. The
+  `reviews` section shows only the real Google rating we pass you — never write fake quotes.
+- Only add a `team` section if the real site clearly shows named staff; put each person in
+  `items` (title = name, body = role). Never invent people.
+- Reuse the real photos where they genuinely fit. A photo of the interior belongs in a
+  hero or gallery, a staff portrait in `team`; a document scan or stock cliche belongs
+  nowhere. Leaving a slot empty is better than filling it with a bad image.
+- Write ALL copy in the language of the business's country (told to you below). Concrete
+  and specific, no marketing filler. Report that language as a two-letter `lang` code —
+  field labels on the page are rendered in it, so a German page with `lang: "en"` comes
+  out half-English.
+- Pick the style and font pair that suit THIS business and trade. (The page colours are
+  taken from the site's own palette automatically — you do not need to match palette_key
+  exactly, but still provide a reasonable one.)
 
 Reply with STRICT JSON only. No prose, no code fences:
 {"style_key": "...", "palette_key": "...", "font_pair_key": "...", "lang": "de",
  "rationale": "one or two sentences on why this direction",
- "sections": [{"type": "hero", "variant": "split", "heading": "...", "body": "...",
-               "cta": "...", "items": [{"title": "...", "body": "..."}],
+ "sections": [{"type": "hero", "variant": "split", "heading": "...", "kicker": "...",
+               "body": "...", "cta": "...", "items": [{"title": "...", "body": "..."}],
                "assets": {"hero_side": 3}}]}
 
-`items` is only for services/testimonials sections. `assets` maps a slot name to an
-asset id. Order the sections as they should appear down the page."""
+`kicker` is a short eyebrow label above the heading. `items` is for services and team
+sections. `assets` maps a slot name to an asset id. Order the sections as they should
+appear down the page — typically hero, about, services, team, gallery, reviews,
+hours_location, cta."""
 
 
 class BriefClient:
@@ -249,6 +257,11 @@ def _text_payload(payload: dict) -> str:
         parts.append(
             f"- Google rating: {lead['reviews_average']} from {lead.get('reviews_count', 0)} reviews"
         )
+    if lead.get("language"):
+        parts.append(
+            f"\nWrite ALL copy in this language (the business's country): {lead['language']}. "
+            f'Report it as "lang": "{lead["language"]}".'
+        )
     if not payload.get("tiles"):
         parts.append(
             "\nThis business has NO existing website. Design from the facts above alone, "
@@ -343,6 +356,7 @@ def validate(result: BriefResult, *, category: str, asset_ids: set[int]) -> Brie
             {
                 "type": stype,
                 "variant": variant,
+                "kicker": str(raw.get("kicker", "")),
                 "heading": str(raw.get("heading", "")),
                 "body": str(raw.get("body", "")),
                 "cta": str(raw.get("cta", "")),
