@@ -88,8 +88,16 @@ export function EmailPreviewPage() {
           {preview.text}
         </pre>
       ) : (
-        // srcDoc isolates the email's own styles from the dashboard.
-        <iframe title="Email preview" className="email-frame" srcDoc={preview.html} sandbox="" />
+        // srcDoc isolates the email's own styles from the dashboard. The injected <base>
+        // makes links open in a new tab: the mockup sets X-Frame-Options, so following the
+        // "see your homepage" link inside this iframe would just render blank. allow-popups
+        // lets that new tab open; allow-popups-to-escape-sandbox keeps it un-sandboxed.
+        <iframe
+          title="Email preview"
+          className="email-frame"
+          srcDoc={`<base target="_blank">${preview.html}`}
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+        />
       )}
     </div>
   );

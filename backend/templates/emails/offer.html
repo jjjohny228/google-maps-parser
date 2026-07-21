@@ -6,13 +6,13 @@
 
     {% if has_website %}
     <p style="font-size:16px;line-height:1.6;">
-      I came across {{ business }} and took a quick look at your website. A few things stood out
-      that are likely costing you customers:
+      I recently came across {{ business }} and took a look at your website. A few things stood
+      out that could be quietly costing you customers:
     </p>
     {% else %}
     <p style="font-size:16px;line-height:1.6;">
-      I looked for {{ business }} online and couldn't find a website — which means customers
-      searching for you are landing on competitors instead.
+      I went looking for {{ business }} online but couldn't find a website — which usually means
+      people searching for you end up at a competitor instead.
     </p>
     {% endif %}
 
@@ -29,7 +29,7 @@
 
     {% if screenshot_url %}
     <p style="text-align:center;margin:24px 0;">
-      <a href="{{ mockup_url }}">
+      <a href="{{ mockup_url }}" target="_blank" rel="noopener">
         <img src="{{ screenshot_url }}" alt="Homepage preview for {{ business }}" width="520"
           style="width:100%;max-width:520px;border-radius:12px;border:1px solid #e5e7eb;">
       </a>
@@ -37,7 +37,7 @@
     {% endif %}
 
     <p style="text-align:center;margin:28px 0;">
-      <a href="{{ mockup_url }}" style="background:#4f46e5;color:#ffffff;text-decoration:none;
+      <a href="{{ mockup_url }}" target="_blank" rel="noopener" style="background:#4f46e5;color:#ffffff;text-decoration:none;
         padding:14px 28px;border-radius:999px;font-weight:600;display:inline-block;">
         See your new homepage
       </a>
