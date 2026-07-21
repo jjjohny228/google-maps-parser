@@ -113,6 +113,7 @@ class LeadBulkRunTests(TestCase):
         self.assertEqual(resp.status_code, 404)
 
 
+@override_settings(GENERATION_LLM_PROVIDER="stub")
 class LeadApiTests(TestCase):
     def setUp(self):
         self.campaign = Campaign.objects.create(name="C", query="q", total=3)

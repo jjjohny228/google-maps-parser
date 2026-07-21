@@ -2,19 +2,9 @@
 <html>
 <body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
   <div style="max-width:560px;margin:0 auto;padding:28px 20px;">
-    <p style="font-size:16px;line-height:1.6;">Hi {{ business }} team,</p>
+    <p style="font-size:16px;line-height:1.6;">{{ greeting }}</p>
 
-    {% if has_website %}
-    <p style="font-size:16px;line-height:1.6;">
-      I recently came across {{ business }} and took a look at your website. A few things stood
-      out that could be quietly costing you customers:
-    </p>
-    {% else %}
-    <p style="font-size:16px;line-height:1.6;">
-      I went looking for {{ business }} online but couldn't find a website — which usually means
-      people searching for you end up at a competitor instead.
-    </p>
-    {% endif %}
+    <p style="font-size:16px;line-height:1.6;">{{ intro }}</p>
 
     {% if issues %}
     <ul style="font-size:15px;line-height:1.7;padding-left:20px;">
@@ -23,9 +13,7 @@
     {% endif %}
 
     {% if screenshot_url %}
-    <p style="font-size:16px;line-height:1.6;">
-      So I put together a fresh homepage for you — here's how it could look (click to open it):
-    </p>
+    <p style="font-size:16px;line-height:1.6;">{{ homepage_intro }}</p>
     <p style="text-align:center;margin:24px 0;">
       <a href="{{ mockup_url }}" target="_blank" rel="noopener">
         <img src="{{ screenshot_url }}" alt="Homepage preview for {{ business }}" width="520"
@@ -34,17 +22,14 @@
     </p>
     {% elif mockup_url %}
     <p style="font-size:16px;line-height:1.6;">
-      So I put together a fresh homepage for you — take a look:
+      {{ homepage_intro }}
       <a href="{{ mockup_url }}" target="_blank" rel="noopener" style="color:#4f46e5;">{{ mockup_url }}</a>
     </p>
     {% endif %}
 
-    <p style="font-size:16px;line-height:1.6;">
-      If you like it, I can have it live this week and help with Google visibility and analytics.
-      Just reply and let me know.
-    </p>
+    <p style="font-size:16px;line-height:1.6;">{{ closing }}</p>
 
-    <p style="font-size:16px;line-height:1.6;">Best,<br>{{ sender_name }}</p>
+    <p style="font-size:16px;line-height:1.6;">{{ signoff }}<br>{{ sender_name }}</p>
 
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:28px 0 12px;">
     <p style="font-size:12px;color:#9ca3af;line-height:1.5;">

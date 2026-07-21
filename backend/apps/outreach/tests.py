@@ -30,6 +30,7 @@ class Base(TestCase):
         return Mockup.objects.create(lead=lead, category="dental", html="<h1>site</h1>")
 
 
+@override_settings(GENERATION_LLM_PROVIDER="stub")
 class EmailBuildTests(Base):
     def test_build_offer_email(self):
         lead = self.make_lead()
@@ -48,8 +49,35 @@ class EmailBuildTests(Base):
         data = read_unsubscribe_token(tok)
         self.assertEqual(data, {"email": "a@b.com", "lead": 7})
 
+    def test_english_copy_without_a_localizer(self):
+        """No model configured → the English template copy, unchanged."""
+        lead = self.make_lead(address="Torstr. 1, Berlin, Germany")
+        email = build_offer_email(lead, self.add_mockup(lead), "info@biz.com")
+        self.assertIn("Hi Biz team", email["html"])
+        self.assertIn("No HTTPS", email["html"])
 
-@override_settings(OUTREACH_DRY_RUN=True)
+    def test_localized_copy_is_used_when_the_model_returns_it(self):
+        from unittest.mock import patch
+
+        lead = self.make_lead(address="Torstr. 1, Berlin, Germany")
+        german = {
+            "subject": "Eine frischere Website für Biz",
+            "greeting": "Hallo Biz Team,",
+            "intro": "Mir ist Ihre Website aufgefallen. Ein paar Dinge kosten Sie Kunden:",
+            "issues": ["Kein HTTPS", "Nicht mobilfreundlich"],
+            "homepage_intro": "Deshalb habe ich eine neue Startseite entworfen:",
+            "closing": "Antworten Sie einfach.",
+            "signoff": "Beste Grüße,",
+        }
+        with patch("apps.outreach.emails.generate_email_copy", return_value=german):
+            email = build_offer_email(lead, self.add_mockup(lead), "info@biz.com")
+        self.assertEqual(email["subject"], "Eine frischere Website für Biz")
+        self.assertIn("Hallo Biz Team", email["html"])
+        self.assertIn("Kein HTTPS", email["html"])  # issues translated too
+        self.assertNotIn("No HTTPS", email["html"])
+
+
+@override_settings(OUTREACH_DRY_RUN=True, GENERATION_LLM_PROVIDER="stub")
 class SendOfferTests(Base):
     def test_dry_run_send_marks_contacted(self):
         lead = self.make_lead()
