@@ -118,17 +118,28 @@ real business. It is the fallback every other tier degrades into.
    forces the reply into something renderable (unknown palette → category default,
    unknown section type → dropped) and records every correction in `substitutions`.
 4. `brief_render.py` — renders the brief through `templates/sites/brief_site.html` and its
-   section partials. **The model never writes markup**, so a weak brief yields a plain
-   page, never a broken one. Every section has a photo-free variant, which is also the
-   normal path for leads with no website.
+   section partials (`templates/sites/sections/*`). **The model never writes markup**, so a
+   weak brief yields a plain page, never a broken one. Every section has a photo-free
+   variant, which is also the normal path for leads with no website.
 
-`design_catalog.py` is static repo data (12 palettes, 8 font pairings, 5 styles) distilled
-from the `ui-ux-pro-max` skill — that skill is a Claude Code skill and cannot be called
-from a Celery worker, so its output is baked in. Add a section type → add it to
-`SECTION_VARIANTS`, `SECTION_SLOTS` and `SECTION_TEMPLATES`, and write the partial.
+The rendered page is one editorial theme (cream/charcoal neutral base, refined type,
+sticky nav, numbered service cards, section labels) modelled on the `copy-site-test`
+reference. Section types: `hero`, `about`, `services`, `team` (staff cards, monogram
+fallback), `gallery`, `reviews` (the lead's **real** Google rating only — never fabricated
+quotes), `hours_location`, `contact`, `cta`. Add a section type → add it to
+`SECTION_VARIANTS`, `SECTION_SLOTS` (catalog) and `SECTION_TEMPLATES` (brief_render), and
+write the partial.
 
-Field labels on the rendered page follow `DesignBrief.lang`, which the model reports
-alongside the copy it wrote; unknown codes fall back to English.
+The **palette comes from the lead's own site**: `palette.py` extracts a brand accent from
+the logo (then the screenshot) with Pillow and sits it on the fixed editorial neutral base;
+a monochrome source falls back to the editorial default. Stored on `DesignBrief.colors` and
+used in place of the catalog palette. `design_catalog.py` (12 palettes, 8 font pairings, 5
+styles, distilled from the `ui-ux-pro-max` skill) still supplies fonts/styles and the
+template-tier palettes.
+
+Copy language follows the business's **country** (`apps/leads/geo.py` maps the address's
+country → language); the brief prompt writes all copy in it and `DesignBrief.lang` drives
+the field labels. Same detection localises the outreach email (`apps/outreach/ai.py`).
 
 ### Config & data
 
