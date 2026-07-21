@@ -1,8 +1,6 @@
 {{ greeting }}
 
 {{ intro }}
-{% for issue in issues %}
-- {{ issue }}{% endfor %}
 
 {% if mockup_url %}{{ homepage_intro }}
 {{ mockup_url }}{% endif %}

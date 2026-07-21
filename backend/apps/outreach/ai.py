@@ -20,21 +20,23 @@ from apps.generation.brief import resolve_model
 
 logger = logging.getLogger(__name__)
 
-_PROMPT = """You are writing a short, warm cold-outreach email offering to build a small
-local business a new website. Write ENTIRELY in this language: {language}.
+_PROMPT = """You are writing a short, warm cold-outreach email. You have redesigned this
+local business's website and want to show them the improved design. Write ENTIRELY in this
+language: {language}.
 
 Business: {business}
 Has an existing website: {has_website}
-Problems found on their current online presence (translate these into {language}, keep them
-concrete and specific — do not invent new ones):
-{issues}
+
+The message: you improved the design of their website and would like to show them how it
+could look. Do NOT list problems or criticise their current site — lead with the improved
+design. Below the intro an image of the new homepage design is shown.
 
 Return STRICT JSON only, no prose, no code fences. EVERY value must be written in
 {language} (including the greeting and sign-off — do not leave them in English):
 {{"subject": "...", "greeting": "a natural greeting to the business, in {language}",
-"intro": "one or two sentences that lead into the problems", "issues": ["translated
-problem 1", ...], "homepage_intro": "one line introducing the fresh homepage preview",
-"closing": "one or two sentences offering to help, asking them to reply",
+"intro": "one or two sentences saying you improved the design of their site and want to
+show them", "homepage_intro": "one short line introducing the homepage design image below",
+"closing": "one or two sentences offering to help / put it live, asking them to reply",
 "signoff": "a natural sign-off in {language}, e.g. the local equivalent of 'Best,'"}}
 
 Keep it natural and non-pushy, like a real freelancer wrote it. No emojis."""
@@ -54,7 +56,6 @@ def _parse(text: str) -> dict | None:
         return None
     if not obj.get("subject") or not obj.get("intro"):
         return None
-    obj["issues"] = [str(i) for i in obj.get("issues", []) if str(i).strip()]
     return obj
 
 
@@ -104,9 +105,7 @@ def _anthropic(prompt: str) -> dict | None:
     return _parse("".join(b.get("text", "") for b in blocks if b.get("type") == "text"))
 
 
-def generate_email_copy(
-    *, business: str, issues: list[str], language: str, has_website: bool
-) -> dict | None:
+def generate_email_copy(*, business: str, language: str, has_website: bool) -> dict | None:
     """Localised email copy, or None to fall back to the English template.
 
     None whenever the language is English/unsupported, no provider is configured, or the
@@ -119,7 +118,6 @@ def generate_email_copy(
         language=language,
         business=business,
         has_website="yes" if has_website else "no",
-        issues="\n".join(f"- {i}" for i in issues) or "- (none found)",
     )
     try:
         if provider == "openai":

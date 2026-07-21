@@ -40,9 +40,9 @@ class EmailBuildTests(Base):
         self.assertIn(str(mockup.public_token), email["html"])
         self.assertIn("unsubscribe", email["html"].lower())
         self.assertEqual(len(email["headers"]["List-Unsubscribe"]) > 0, True)
-        # only top 3 issues surface
-        self.assertIn("No HTTPS", email["text"])
-        self.assertNotIn("extra", email["text"])
+        # Positive framing: the improved design, not the site's problems.
+        self.assertIn("improved", email["text"].lower())
+        self.assertNotIn("No HTTPS", email["text"])
 
     def test_unsub_token_roundtrip(self):
         tok = make_unsubscribe_token("A@B.com", 7)
@@ -54,27 +54,27 @@ class EmailBuildTests(Base):
         lead = self.make_lead(address="Torstr. 1, Berlin, Germany")
         email = build_offer_email(lead, self.add_mockup(lead), "info@biz.com")
         self.assertIn("Hi Biz team", email["html"])
-        self.assertIn("No HTTPS", email["html"])
+        self.assertIn("improved design", email["html"].lower())
+        self.assertNotIn("No HTTPS", email["html"])
 
     def test_localized_copy_is_used_when_the_model_returns_it(self):
         from unittest.mock import patch
 
         lead = self.make_lead(address="Torstr. 1, Berlin, Germany")
         german = {
-            "subject": "Eine frischere Website für Biz",
+            "subject": "Ein verbessertes Design für Biz",
             "greeting": "Hallo Biz Team,",
-            "intro": "Mir ist Ihre Website aufgefallen. Ein paar Dinge kosten Sie Kunden:",
-            "issues": ["Kein HTTPS", "Nicht mobilfreundlich"],
-            "homepage_intro": "Deshalb habe ich eine neue Startseite entworfen:",
+            "intro": "Ich habe das Design Ihrer Website überarbeitet und möchte es Ihnen zeigen.",
+            "homepage_intro": "So könnte Ihre Startseite aussehen:",
             "closing": "Antworten Sie einfach.",
             "signoff": "Beste Grüße,",
         }
         with patch("apps.outreach.emails.generate_email_copy", return_value=german):
             email = build_offer_email(lead, self.add_mockup(lead), "info@biz.com")
-        self.assertEqual(email["subject"], "Eine frischere Website für Biz")
+        self.assertEqual(email["subject"], "Ein verbessertes Design für Biz")
         self.assertIn("Hallo Biz Team", email["html"])
-        self.assertIn("Kein HTTPS", email["html"])  # issues translated too
-        self.assertNotIn("No HTTPS", email["html"])
+        self.assertIn("überarbeitet", email["html"])
+        self.assertNotIn("came across", email["html"])  # English template not used
 
 
 @override_settings(OUTREACH_DRY_RUN=True, GENERATION_LLM_PROVIDER="stub")

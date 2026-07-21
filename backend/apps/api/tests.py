@@ -149,8 +149,8 @@ class LeadApiTests(TestCase):
         self.assertFalse(data["ready"])
         self.assertIn("no email address on the lead", data["blockers"])
         self.assertIn("no mockup generated yet", data["blockers"])
-        # The pitch still renders off the analysis issues, so it can be judged early.
-        self.assertIn("No HTTPS", data["html"])
+        # The email renders even before generation, so it can be judged early.
+        self.assertIn("Biz", data["html"])
         self.assertTrue(data["subject"])
 
     def test_email_preview_ready_with_mockup_and_email(self):

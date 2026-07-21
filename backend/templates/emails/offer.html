@@ -6,12 +6,6 @@
 
     <p style="font-size:16px;line-height:1.6;">{{ intro }}</p>
 
-    {% if issues %}
-    <ul style="font-size:15px;line-height:1.7;padding-left:20px;">
-      {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-
     {% if screenshot_url %}
     <p style="font-size:16px;line-height:1.6;">{{ homepage_intro }}</p>
     <p style="text-align:center;margin:24px 0;">
