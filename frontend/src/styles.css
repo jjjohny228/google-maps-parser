@@ -81,6 +81,10 @@ button.ghost {
   color: var(--fg);
   font-weight: 500;
 }
+button.ghost.danger {
+  border-color: #b91c1c;
+  color: #ef4444;
+}
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;

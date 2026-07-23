@@ -5,8 +5,8 @@ half the HTML heuristics in `scoring.py` can't see. Independent of the heuristic
 `Lead.design_*` fields sit next to `Lead.site_*`.
 
 Follows the project's provider-adapter convention: `VisionClient` base + `StubVisionClient`
-no-op default + real `OpenAIVisionClient`, chosen by a settings switch. With no API key the
-stub returns None and the design fields stay null, so the pipeline and tests run keyless.
+no-op default + real `OpenAIVisionClient` (through the shared LangChain helper). With no API
+key the stub is used and the design fields stay null, so the pipeline and tests run keyless.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ import json
 import logging
 from dataclasses import dataclass, field
 
-import requests
 from django.conf import settings
 
 # `homepage_url` is re-exported: it lives with the capture code both callers share, but
 # analysis has always referred to it from here.
 from apps.generation.capture import capture_page, homepage_url  # noqa: F401
+from apps.generation.llm import HumanMessage, invoke_text
 
 logger = logging.getLogger(__name__)
 
@@ -59,21 +59,32 @@ class OpenAIVisionClient(VisionClient):
     """Send the page tiles to OpenAI GPT-4o vision, parse a JSON design report."""
 
     PROMPT = (
-        "Assess the visual design quality of this website. The images are consecutive "
-        "slices of one page, top to bottom — judge the page as a whole. Criteria: "
-        "layout and spacing, typography, color, imagery, visual modernity, and overall "
-        "professionalism. Give a numeric quality score from 0 (poor) to 100 (excellent) "
-        "and brief, objective observations. This is a routine design-quality assessment.\n"
+        "You are a senior web designer assessing the visual design quality of this website. "
+        "The images are consecutive slices of ONE page, top to bottom — study them in order "
+        "and judge the ENTIRE page as a single composition, not screen by screen.\n\n"
+        "Weigh these, in order of importance:\n"
+        "1. Overall impression & cohesion — does the whole page read as one intentional, "
+        "professionally designed site, or as a cheap template / dated / thrown together? "
+        "First-impression credibility.\n"
+        "2. Structure & information hierarchy — is the page organised into clear, logical "
+        "sections with a strong hero and sensible order? Is spacing and vertical rhythm "
+        "consistent, is content aligned to a grid, does the eye flow naturally?\n"
+        "3. Header / navigation — is there a proper header with clear branding and usable "
+        "navigation? Does it look modern and well-proportioned, or missing/cluttered/broken?\n"
+        "4. Footer — is there a real, complete footer (contact, hours, links, legal) that "
+        "closes the page well, or is it absent/thin/messy?\n"
+        "5. Typography, colour, imagery and visual modernity across the whole page.\n\n"
+        "A site that is only a hero with no real structure, no proper header, or no footer "
+        "must score LOW even if the hero photo looks nice. Reserve high scores for pages that "
+        "are cohesive top to bottom with a strong header AND footer. This is a routine "
+        "design-quality assessment. Give a numeric score from 0 (poor) to 100 (excellent) "
+        "and brief, objective observations that reference the criteria above.\n"
         "Reply with STRICT JSON only, no prose, no code fences:\n"
         '{"score": <0-100 integer>, "notes": ["short observation", ...], '
         '"summary": "one-line overall impression"}'
     )
 
     def review(self, tiles: list[bytes], context: dict) -> DesignReport | None:
-        key = settings.OPENAI_API_KEY
-        if not key:
-            logger.warning("OPENAI_API_KEY not set; skipping design review")
-            return None
         if not tiles:
             return None
         biz = context.get("name", "") if context else ""
@@ -81,33 +92,14 @@ class OpenAIVisionClient(VisionClient):
         for tile in tiles[:MAX_REVIEW_TILES]:
             data_url = "data:image/png;base64," + base64.b64encode(tile).decode("ascii")
             parts.append({"type": "image_url", "image_url": {"url": data_url}})
-        try:
-            resp = requests.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.DESIGN_REVIEW_MODEL,
-                    # gpt-5 / o-series require max_completion_tokens; gpt-4o accepts it too.
-                    "max_completion_tokens": 500,
-                    "messages": [{"role": "user", "content": parts}],
-                },
-                timeout=90,
-            )
-            if resp.status_code != 200:
-                logger.warning("OpenAI HTTP %s: %s", resp.status_code, resp.text[:200])
-                return None
-            content = resp.json()["choices"][0]["message"]["content"]
-            report = _parse_report(content)
-            if report is not None:
-                report.raw_response = content
-                report.model = settings.DESIGN_REVIEW_MODEL
-            return report
-        except Exception:
-            logger.exception("OpenAI design review failed")
+        content = invoke_text([HumanMessage(content=parts)], max_tokens=500)
+        if not content:
             return None
+        report = _parse_report(content)
+        if report is not None:
+            report.raw_response = content
+            report.model = settings.OPENAI_MODEL
+        return report
 
 
 def _parse_report(content: str) -> DesignReport | None:
@@ -133,9 +125,7 @@ def _parse_report(content: str) -> DesignReport | None:
 
 
 def get_vision_client() -> VisionClient:
-    if getattr(settings, "DESIGN_REVIEW_PROVIDER", "stub").lower() == "openai":
-        return OpenAIVisionClient()
-    return StubVisionClient()
+    return OpenAIVisionClient() if settings.OPENAI_API_KEY else StubVisionClient()
 
 
 def review_design(

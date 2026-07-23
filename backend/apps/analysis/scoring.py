@@ -3,8 +3,9 @@
 `analyze_html` is a pure function (html + url + fetch metadata -> score & issues) so it is
 unit-testable without network. `score_website` wraps it with a real fetch via SimpleWebLoader.
 
-Score is 0-100, summed from weighted positive checks. `issues` are human-readable pitch
-bullets for the outreach email/call ("No HTTPS", "Not mobile-friendly", ...).
+Score is a simple count of passed checks out of `len(WEIGHTS)` (each check is worth 1
+point), so the dashboard reads it as "N/11". `issues` are human-readable pitch bullets for
+the outreach email/call ("No HTTPS", "Not mobile-friendly", ...).
 """
 
 from __future__ import annotations
@@ -18,20 +19,23 @@ from bs4 import BeautifulSoup
 
 from scraper.web_loader import SimpleWebLoader
 
-# Each check contributes its weight to the score when it passes. Weights sum to 100.
+# Each check is worth 1 point; the score is the count of checks passed, out of len(WEIGHTS).
 WEIGHTS = {
-    "reachable": 15,
-    "https": 15,
-    "mobile_viewport": 15,
-    "title": 6,
-    "meta_description": 8,
-    "h1": 6,
-    "structured_data": 8,
-    "open_graph": 5,
-    "modern_markup": 10,
-    "fast_load": 7,
-    "fresh_copyright": 5,
+    "reachable": 1,
+    "https": 1,
+    "mobile_viewport": 1,
+    "title": 1,
+    "meta_description": 1,
+    "h1": 1,
+    "structured_data": 1,
+    "open_graph": 1,
+    "modern_markup": 1,
+    "fast_load": 1,
+    "fresh_copyright": 1,
 }
+
+# Total number of checks — the denominator shown on the dashboard ("N/11").
+TOTAL_CHECKS = len(WEIGHTS)
 
 # Human-readable names for the score breakdown shown on the lead analysis page.
 CHECK_LABELS = {
@@ -202,7 +206,7 @@ def analyze_html(
         issues.append("No web analytics installed (can't measure visitors)")
 
     return SiteReport(
-        score=min(earned, 100),
+        score=min(earned, TOTAL_CHECKS),
         issues=issues,
         passed=passed,
         reachable=True,

@@ -76,6 +76,102 @@ def plan_tiles(
     return spans
 
 
+# A cookie/consent banner covers the page and gets screenshotted instead of the site, so
+# the design review scores the banner, not the design. Dismiss it first — declining (not
+# accepting) is the privacy-preserving choice. Try the common consent platforms' reject
+# buttons by selector, then by button text across languages, then as a last resort strip
+# any leftover fixed full-screen overlay and unlock scrolling via JS.
+_CONSENT_REJECT_SELECTORS = [
+    "#CybotCookiebotDialogBodyButtonDecline",  # Cookiebot
+    "#onetrust-reject-all-handler",  # OneTrust
+    ".ot-pc-refuse-all-handler",
+    "[data-testid='uc-deny-all-button']",  # Usercentrics
+    "button[aria-label*='reject' i]",
+    "button[aria-label*='decline' i]",
+    "button[aria-label*='necessary' i]",
+]
+_CONSENT_REJECT_TEXTS = [
+    "odmowa", "odrzuć", "reject all", "reject", "decline", "deny",
+    "only necessary", "necessary only", "ablehnen", "nur notwendige",
+    "tout refuser", "refuser", "rechazar", "solo necesarias", "rifiuta",
+]
+
+
+def _click_if_present(loc, pause_ms: int) -> bool:
+    """Click a locator only if it actually exists and is visible (fast, no long waits)."""
+    try:
+        if loc.count() == 0 or not loc.is_visible():
+            return False
+        loc.click(timeout=1500)
+        loc.page.wait_for_timeout(pause_ms)
+        return True
+    except Exception:
+        return False
+_CONSENT_KILL_JS = """() => {
+    // Remove leftover fixed/sticky full-screen overlays (cookie walls, modals) and any
+    // scroll lock they set, so the real page is what gets captured.
+    const kill = [];
+    for (const el of document.querySelectorAll('body *')) {
+        const s = getComputedStyle(el);
+        if ((s.position === 'fixed' || s.position === 'sticky') && +s.zIndex >= 1000) {
+            const r = el.getBoundingClientRect();
+            if (r.height > window.innerHeight * 0.5 || r.width > window.innerWidth * 0.8) {
+                const id = (el.id + ' ' + el.className).toLowerCase();
+                if (/cookie|consent|gdpr|cybot|onetrust|usercentrics|privacy|modal|overlay/.test(id))
+                    kill.push(el);
+            }
+        }
+    }
+    kill.forEach((el) => el.remove());
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    return kill.length;
+}"""
+
+
+def _dismiss_consent(page, pause_ms: int = 400) -> None:
+    """Best-effort: click a reject button, else strip the overlay, so the page is visible."""
+    try:
+        for selector in _CONSENT_REJECT_SELECTORS:
+            if _click_if_present(page.locator(selector).first, pause_ms):
+                return
+        for text in _CONSENT_REJECT_TEXTS:
+            if _click_if_present(page.get_by_role("button", name=text, exact=False).first, pause_ms):
+                return
+        # Nothing clickable matched — nuke any leftover full-screen consent overlay.
+        page.evaluate(_CONSENT_KILL_JS)
+    except Exception:
+        logger.warning("Consent dismissal failed; capturing as-is")
+
+
+# Many sites lazy-load images, maps and whole sections on scroll (IntersectionObserver,
+# `loading="lazy"`). A `full_page` screenshot expands the viewport but does NOT fire those
+# observers, so unscrolled blocks come out blank. Walking the page top-to-bottom first,
+# pausing for each step to load, then returning to the top, makes them render.
+def _trigger_lazy_load(page, step: int = 800, pause_ms: int = 200) -> None:
+    try:
+        page.evaluate(
+            """async ({ step, pause }) => {
+                const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+                let y = 0;
+                // scrollHeight can grow as content loads, so re-read it each step.
+                while (y < document.body.scrollHeight) {
+                    window.scrollTo(0, y);
+                    await sleep(pause);
+                    y += step;
+                }
+                window.scrollTo(0, document.body.scrollHeight);
+                await sleep(pause);
+                window.scrollTo(0, 0);
+                await sleep(pause);
+            }""",
+            {"step": step, "pause": pause_ms},
+        )
+    except Exception:
+        # A page that rejects scripted scrolling is not fatal — shoot what we have.
+        logger.warning("Lazy-load scroll failed; capturing without it")
+
+
 def _trim(png: bytes, max_height: int, scale: int) -> bytes:
     """Cut a runaway page down to `max_height` CSS px."""
     from PIL import Image
@@ -132,6 +228,16 @@ def capture_page(
                     page.goto(url, wait_until="networkidle", timeout=timeout)
                 except Exception:
                     # networkidle times out on slow third-party assets; shoot what loaded.
+                    pass
+                # Dismiss cookie/consent walls first — otherwise they cover the page and the
+                # screenshot (and the design score, and the mockup input) is just the banner.
+                _dismiss_consent(page)
+                # Scroll the whole page to fire lazy-load, then let the newly requested
+                # assets settle before shooting.
+                _trigger_lazy_load(page)
+                try:
+                    page.wait_for_load_state("networkidle", timeout=5000)
+                except Exception:
                     pass
                 height = int(page.evaluate("document.documentElement.scrollHeight") or 900)
                 truncated = height > max_height

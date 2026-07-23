@@ -12,19 +12,13 @@ from apps.api.serializers import (
     OutreachAttemptSerializer,
     SiteAnalysisSerializer,
 )
-from apps.campaigns.models import Campaign, GenerationTier
+from apps.campaigns.models import Campaign
 from apps.generation.tasks import generate_mockup
 from apps.leads.models import Lead
 from apps.outreach.emails import build_offer_email
 from apps.outreach.models import OutreachAttempt, Suppression
 from apps.outreach.tasks import first_email, outreach_lead, send_campaign_offers
 from apps.scraping.tasks import run_campaign_scrape
-
-
-def _resolve_tier(request, default: str) -> str:
-    """Read a valid GenerationTier from the request body, else fall back to `default`."""
-    tier = (request.data or {}).get("tier")
-    return tier if tier in GenerationTier.values else default
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
@@ -48,16 +42,13 @@ class CampaignViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):
         campaign = self.get_object()
-        # A tier in the request body overrides the campaign default, so the dashboard can
-        # offer "generate as template" vs "generate as ai_brand" without editing the campaign.
-        tier = _resolve_tier(request, campaign.generation_tier)
         lead_ids = list(
             campaign.leads.filter(status=Lead.Status.ANALYZED).values_list("id", flat=True)
         )
         for lead_id in lead_ids:
-            generate_mockup.delay(lead_id, tier=tier)
+            generate_mockup.delay(lead_id)
         return Response(
-            {"status": "queued", "stage": "generate", "tier": tier, "queued": len(lead_ids)},
+            {"status": "queued", "stage": "generate", "queued": len(lead_ids)},
             status=202,
         )
 
@@ -67,7 +58,12 @@ class CampaignViewSet(viewsets.ModelViewSet):
         return Response({"status": "queued", "stage": "outreach", "campaign": int(pk)}, status=202)
 
 
-class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+class LeadViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
     serializer_class = LeadSerializer
     permission_classes = [AllowAny]
 
@@ -133,11 +129,8 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):
         lead = self.get_object()
-        tier = _resolve_tier(request, lead.campaign.generation_tier)
-        generate_mockup.delay(lead.id, tier=tier)
-        return Response(
-            {"status": "queued", "stage": "generate", "lead": int(pk), "tier": tier}, status=202
-        )
+        generate_mockup.delay(lead.id)
+        return Response({"status": "queued", "stage": "generate", "lead": int(pk)}, status=202)
 
     @action(detail=True, methods=["post"])
     def outreach(self, request, pk=None):
@@ -148,9 +141,9 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def run(self, request):
         """Enqueue one pipeline stage for a chosen set of leads.
 
-        Body: {"stage": "analyze|generate|outreach", "lead_ids": [...], "tier": "..."}.
+        Body: {"stage": "analyze|generate|outreach", "lead_ids": [...]}.
         `lead_ids` is validated against the accessible queryset, so a request can't fan a
-        task out to leads it never selected. `generate` honours an optional tier override.
+        task out to leads it never selected.
         """
         stage = request.data.get("stage")
         if stage not in {"analyze", "generate", "outreach"}:
@@ -168,9 +161,7 @@ class LeadViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             if stage == "analyze":
                 analyze_lead.delay(lead.id)
             elif stage == "generate":
-                generate_mockup.delay(
-                    lead.id, tier=_resolve_tier(request, lead.campaign.generation_tier)
-                )
+                generate_mockup.delay(lead.id)
             else:
                 outreach_lead.delay(lead.id)
 

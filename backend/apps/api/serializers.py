@@ -21,7 +21,6 @@ class CampaignSerializer(serializers.ModelSerializer):
 class SiteAnalysisSerializer(serializers.ModelSerializer):
     """Full evidence behind one analysis run — both stages plus the screenshot."""
 
-    screenshot_url = serializers.SerializerMethodField()
     lead_name = serializers.CharField(source="lead.name", read_only=True)
 
     class Meta:
@@ -34,16 +33,11 @@ class SiteAnalysisSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
-    def get_screenshot_url(self, obj):
-        if not obj.screenshot:
-            return None
-        url = obj.screenshot.url
-        request = self.context.get("request")
-        return request.build_absolute_uri(url) if request else url
-
 
 class LeadSerializer(serializers.ModelSerializer):
     mockup_url = serializers.SerializerMethodField()
+    mockup_status = serializers.SerializerMethodField()
+    mockup_error = serializers.SerializerMethodField()
     latest_analysis_id = serializers.SerializerMethodField()
 
     class Meta:
@@ -53,12 +47,23 @@ class LeadSerializer(serializers.ModelSerializer):
             "reviews_count", "reviews_average", "place_type", "has_website",
             "site_score", "site_issues",
             "design_score", "design_notes", "design_summary",
-            "status", "mockup_url", "latest_analysis_id", "created_at",
+            "status", "mockup_url", "mockup_status", "mockup_error",
+            "latest_analysis_id", "created_at",
         ]
 
     def get_mockup_url(self, obj):
+        # Only expose the public link once the image is actually rendered — a pending or
+        # failed mockup has no image to show.
         mockup = obj.mockups.first()
-        return mockup.get_public_url() if mockup else None
+        return mockup.get_public_url() if mockup and mockup.status == "ready" else None
+
+    def get_mockup_status(self, obj):
+        mockup = obj.mockups.first()
+        return mockup.status if mockup else None
+
+    def get_mockup_error(self, obj):
+        mockup = obj.mockups.first()
+        return mockup.error if mockup and mockup.status == "failed" else ""
 
     def get_latest_analysis_id(self, obj):
         # `SiteAnalysis.Meta.ordering` is -created_at, so `.first()` is the newest run.

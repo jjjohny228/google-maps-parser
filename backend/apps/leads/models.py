@@ -11,6 +11,7 @@ class Lead(models.Model):
     class Status(models.TextChoices):
         SCRAPED = "scraped", "Scraped"
         ANALYZED = "analyzed", "Analyzed"
+        SKIPPED = "skipped", "Skipped (site already good)"
         GENERATED = "generated", "Mockup generated"
         CONTACTED = "contacted", "Contacted"
         INTERESTED = "interested", "Interested"

@@ -3,11 +3,12 @@
 import logging
 
 from celery import shared_task
-from django.core.files.base import ContentFile
+from django.conf import settings
 
 from apps.analysis.design_review import review_design
 from apps.analysis.models import SiteAnalysis
-from apps.analysis.scoring import score_website
+from apps.analysis.scoring import TOTAL_CHECKS, score_website
+from apps.generation.storage import upload_public
 from apps.leads.models import Lead
 from scraper.maps import normalize_website_url
 
@@ -15,26 +16,31 @@ logger = logging.getLogger(__name__)
 
 NO_SITE_ISSUE = "Business has no website — prime candidate for a new site"
 
+# A site is "already good" (not worth pitching a rebuild) only when BOTH stages agree:
+# it passes almost all heuristics AND scores high on the AI design review.
+SKIP_SITE_MIN = getattr(settings, "ANALYSIS_SKIP_SITE_MIN", TOTAL_CHECKS - 2)  # e.g. 9/11
+SKIP_DESIGN_MIN = getattr(settings, "ANALYSIS_SKIP_DESIGN_MIN", 70)  # out of 100
 
-def _attach_images(analysis: SiteAnalysis, png: bytes, tiles: list[bytes]) -> None:
-    """Store the full-page PNG and the tiles that were sent to the model (best-effort)."""
-    try:
-        analysis.screenshot.save(
-            f"lead-{analysis.lead_id}-{analysis.pk}.png", ContentFile(png), save=True
-        )
-    except Exception:
-        logger.exception("Could not store design screenshot for analysis %s", analysis.pk)
-        return
-    paths = []
-    for index, tile in enumerate(tiles):
-        try:
-            name = f"analysis/tiles/lead-{analysis.lead_id}-{analysis.pk}-{index:02d}.png"
-            paths.append(analysis.screenshot.storage.save(name, ContentFile(tile)))
-        except Exception:
-            logger.exception("Could not store tile %s for analysis %s", index, analysis.pk)
-    if paths:
-        analysis.tiles = paths
-        analysis.save(update_fields=["tiles"])
+
+def _is_already_good(lead) -> bool:
+    """True when both stages rate the existing site highly, so we should not pitch it."""
+    if lead.site_score is None or lead.site_score < SKIP_SITE_MIN:
+        return False
+    # No design score (no key / capture failed) => don't skip on heuristics alone.
+    return lead.design_score is not None and lead.design_score >= SKIP_DESIGN_MIN
+
+
+def _store_screenshot(analysis: SiteAnalysis, png: bytes) -> None:
+    """Upload the full-page PNG to R2 and keep only its public URL (best-effort).
+
+    Nothing is stored locally: the tiles were sent to the model in memory during capture, and
+    the screenshot lives in R2 so both the dashboard and the generation step can reach it by
+    URL. With R2 unconfigured the upload is a no-op and the URL simply stays empty.
+    """
+    url = upload_public(png, f"analysis/screenshots/lead-{analysis.lead_id}-{analysis.pk}.png")
+    if url:
+        analysis.screenshot_url = url
+        analysis.save(update_fields=["screenshot_url"])
 
 
 @shared_task
@@ -57,7 +63,6 @@ def analyze_lead(lead_id: int) -> dict:
     lead.has_website = True
     lead.site_score = report.score
     lead.site_issues = report.issues
-    lead.status = Lead.Status.ANALYZED
 
     update_fields = ["has_website", "site_score", "site_issues", "status", "updated_at"]
 
@@ -91,10 +96,16 @@ def analyze_lead(lead_id: int) -> dict:
     else:
         logger.info("Design review lead %s: unavailable (no key / capture or AI failed)", lead_id)
 
+    # Skip leads whose site is ALREADY good — no point pitching them a rebuild. Judged on
+    # both stages together: strong heuristics AND a high AI design score. If the design
+    # score is unavailable (no key), we don't skip, so a good site is never dropped on the
+    # heuristics alone.
+    lead.status = Lead.Status.SKIPPED if _is_already_good(lead) else Lead.Status.ANALYZED
+
     lead.save(update_fields=update_fields)
     analysis.save()
     if design is not None and design.screenshot:
-        _attach_images(analysis, design.screenshot, design.tiles)
+        _store_screenshot(analysis, design.screenshot)
     logger.info(
         "Analyzed lead %s (%s): score=%s issues=%s",
         lead_id,

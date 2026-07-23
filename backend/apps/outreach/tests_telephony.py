@@ -24,7 +24,7 @@ class TelephonyTests(TestCase):
         )
         defaults.update(kw)
         lead = Lead.objects.create(**defaults)
-        Mockup.objects.create(lead=lead, category="dental", html="<h1>x</h1>")
+        Mockup.objects.create(lead=lead, status="ready", image_url="https://r2.dev/x.png")
         return lead
 
     def test_build_sms_has_link(self):

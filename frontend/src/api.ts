@@ -30,6 +30,8 @@ export interface Lead {
   design_summary: string;
   status: string;
   mockup_url: string | null;
+  mockup_status: string | null;
+  mockup_error: string;
   latest_analysis_id: number | null;
   created_at: string;
 }
@@ -67,8 +69,6 @@ export interface SiteAnalysis {
 
 export type Stage = "scrape" | "analyze" | "generate" | "outreach";
 
-export type GenerationTier = "template" | "ai_brand" | "ai_build";
-
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     throw new Error(`${res.status} ${res.statusText}`);
@@ -95,16 +95,9 @@ export function runStage(campaignId: number, stage: Stage): Promise<{ status: st
   return fetch(`/api/campaigns/${campaignId}/${stage}/`, { method: "POST" }).then((r) => json(r));
 }
 
-/** Generate mockups for the campaign at a chosen tier, overriding the campaign default. */
-export function generateCampaign(
-  campaignId: number,
-  tier: GenerationTier,
-): Promise<{ status: string; tier: string; queued: number }> {
-  return fetch(`/api/campaigns/${campaignId}/generate/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tier }),
-  }).then((r) => json(r));
+/** Generate image mockups for every analyzed lead in the campaign. */
+export function generateCampaign(campaignId: number): Promise<{ status: string; queued: number }> {
+  return fetch(`/api/campaigns/${campaignId}/generate/`, { method: "POST" }).then((r) => json(r));
 }
 
 export function listLeads(campaignId: number): Promise<Lead[]> {
@@ -113,6 +106,14 @@ export function listLeads(campaignId: number): Promise<Lead[]> {
 
 export function getLead(leadId: number): Promise<Lead> {
   return fetch(`/api/leads/${leadId}/`).then((r) => json<Lead>(r));
+}
+
+/** Delete one lead (and its analyses/mockups via cascade). */
+export async function deleteLead(leadId: number): Promise<void> {
+  const res = await fetch(`/api/leads/${leadId}/`, { method: "DELETE" });
+  if (!res.ok && res.status !== 204) {
+    throw new Error(`${res.status} ${res.statusText}`);
+  }
 }
 
 /** Every stored analysis run for a lead, newest first. */
@@ -140,15 +141,14 @@ export function runLeadStage(leadId: number, stage: Stage): Promise<{ status: st
   return fetch(`/api/leads/${leadId}/${stage}/`, { method: "POST" }).then((r) => json(r));
 }
 
-/** Run one stage on a chosen set of leads. `tier` applies only to the generate stage. */
+/** Run one stage on a chosen set of leads. */
 export function runLeads(
   stage: "analyze" | "generate" | "outreach",
   leadIds: number[],
-  tier?: GenerationTier,
 ): Promise<{ status: string; stage: string; queued: number }> {
   return fetch("/api/leads/run/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ stage, lead_ids: leadIds, ...(tier ? { tier } : {}) }),
+    body: JSON.stringify({ stage, lead_ids: leadIds }),
   }).then((r) => json(r));
 }

@@ -9,6 +9,8 @@ playwright/.cache/
 .env
 db.sqlite3
 /media/
+backend/media/
 /staticfiles/
+backend/staticfiles/
 .venv/
 .DS_Store

@@ -1,7 +1,8 @@
 """Build the personalized offer email (plan stage 5).
 
 Subject/body reference the lead's own site issues and link to their generated mockup.
-Includes an unsubscribe link + List-Unsubscribe header for deliverability (plan stage 6).
+Adds a List-Unsubscribe header for deliverability (no visible unsubscribe line / physical
+address in the body, by request) (plan stage 6).
 """
 
 from django.conf import settings
@@ -9,10 +10,12 @@ from django.core import signing
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from apps.generation.storage import download
 from apps.leads.geo import detect_country_language
 from apps.outreach.ai import generate_email_copy
 
 UNSUB_SALT = "outreach.unsubscribe"
+INLINE_CID = "mockup.png"  # Content-ID the email <img> references for the inlined mockup
 
 
 def make_unsubscribe_token(email: str, lead_id: int) -> str:
@@ -25,12 +28,6 @@ def read_unsubscribe_token(token: str, max_age=None) -> dict:
 
 def _abs(path: str) -> str:
     return f"{settings.PLATFORM_BASE_URL.rstrip('/')}{path}"
-
-
-def _media_abs(rel_path: str) -> str:
-    """Absolute URL for a MEDIA_ROOT-relative file (the mockup preview screenshot)."""
-    media = settings.MEDIA_URL.rstrip("/")
-    return _abs(f"{media}/{rel_path.lstrip('/')}")
 
 
 def _english_copy(lead) -> dict:
@@ -64,15 +61,32 @@ def _english_copy(lead) -> dict:
     }
 
 
-def build_offer_email(lead, mockup, to_email: str) -> dict:
-    """Return dict(subject, html, text, headers) for one lead.
+def build_offer_email(lead, mockup, to_email: str, *, inline: bool = False) -> dict:
+    """Return dict(subject, html, text, headers, inline_images) for one lead.
 
     `mockup` may be None (preview before a mockup exists) — the example block and its
     screenshot are then simply omitted. The email leads with the improved design, not a
     list of the site's problems.
+
+    `inline=True` (real send) downloads the mockup from R2 and embeds it as a CID attachment
+    so mail clients don't block it; `inline=False` (dashboard preview) hotlinks the R2 URL so
+    it renders in the browser. Nothing is written to disk either way.
     """
     mockup_url = _abs(mockup.get_public_url()) if mockup else ""
-    screenshot_url = _media_abs(mockup.screenshot) if mockup and mockup.screenshot else ""
+    screenshot_url = ""
+    inline_images: list[dict] = []
+    if mockup and mockup.image_url:
+        if inline:
+            data = download(mockup.image_url)
+            if data:
+                screenshot_url = f"cid:{INLINE_CID}"
+                inline_images.append(
+                    {"filename": INLINE_CID, "content": data, "mimetype": "image/png"}
+                )
+            else:
+                screenshot_url = mockup.image_url  # download failed → hotlink fallback
+        else:
+            screenshot_url = mockup.image_url  # preview → hotlink
     unsub_url = _abs(
         reverse("outreach:unsubscribe", args=[make_unsubscribe_token(to_email, lead.id)])
     )
@@ -98,9 +112,8 @@ def build_offer_email(lead, mockup, to_email: str) -> dict:
         "business": lead.name,
         "mockup_url": mockup_url,
         "screenshot_url": screenshot_url,
-        "unsubscribe_url": unsub_url,
+        "unsubscribe_url": unsub_url,  # still used by the List-Unsubscribe header below
         "sender_name": settings.OUTREACH_FROM_NAME,
-        "physical_address": settings.OUTREACH_PHYSICAL_ADDRESS,
         **{k: v for k, v in copy.items() if k != "subject"},
     }
     subject = copy["subject"]
@@ -110,4 +123,10 @@ def build_offer_email(lead, mockup, to_email: str) -> dict:
         "List-Unsubscribe": f"<{unsub_url}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
-    return {"subject": subject, "html": html, "text": text, "headers": headers}
+    return {
+        "subject": subject,
+        "html": html,
+        "text": text,
+        "headers": headers,
+        "inline_images": inline_images,
+    }

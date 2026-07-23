@@ -9,7 +9,3 @@
 
 {{ signoff }}
 {{ sender_name }}
-
---
-{{ physical_address }}
-Unsubscribe: {{ unsubscribe_url }}

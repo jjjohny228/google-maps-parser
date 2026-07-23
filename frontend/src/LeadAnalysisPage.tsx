@@ -4,7 +4,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { type Lead, type SiteAnalysis, getLead, listLeadAnalyses, runLeadStage } from "./api";
-import { scoreClass } from "./score";
+import { SITE_CHECKS_TOTAL, fractionClass, scoreClass } from "./score";
+
+function FractionTile({
+  label,
+  passed,
+  hint,
+}: {
+  label: string;
+  passed: number | null;
+  hint?: string;
+}) {
+  return (
+    <div className="tile">
+      <div className="tile-label">{label}</div>
+      <div className={`tile-score score ${fractionClass(passed)}`}>
+        {passed === null ? "—" : `${passed}/${SITE_CHECKS_TOTAL}`}
+      </div>
+      {hint && <div className="tile-hint">{hint}</div>}
+    </div>
+  );
+}
 
 function ScoreTile({ label, score, hint }: { label: string; score: number | null; hint?: string }) {
   return (
@@ -192,9 +212,9 @@ export function LeadAnalysisPage() {
       ) : (
         <>
           <div className="tiles">
-            <ScoreTile
+            <FractionTile
               label="Site score (heuristics)"
-              score={selected.site_score}
+              passed={selected.site_score}
               hint={
                 selected.fetch_seconds !== null
                   ? `fetched in ${selected.fetch_seconds.toFixed(1)}s`
@@ -217,7 +237,8 @@ export function LeadAnalysisPage() {
             <div className="card">
               <h2>Stage 1 — HTML heuristics</h2>
               <p className="sub">
-                {selected.url || "no URL"} · each check adds its weight to the score.
+                {selected.url || "no URL"} · each check is worth 1 point ({selected.site_score ?? 0}
+                /{SITE_CHECKS_TOTAL}).
               </p>
               <HeuristicBreakdown analysis={selected} />
               {selected.site_issues.length > 0 && (

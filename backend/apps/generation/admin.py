@@ -7,8 +7,8 @@ from apps.generation.models import Mockup
 
 @admin.register(Mockup)
 class MockupAdmin(admin.ModelAdmin):
-    list_display = ("lead", "tier", "category", "credits", "preview_link", "created_at")
-    list_filter = ("tier", "category")
+    list_display = ("lead", "status", "prompt_model", "image_model", "preview_link", "created_at")
+    list_filter = ("status", "image_model")
     search_fields = ("lead__name",)
     readonly_fields = ("public_token", "created_at", "preview_link")
 

@@ -15,9 +15,11 @@ dependencies = [
     "numpy>=1.26",
     "beautifulsoup4>=4.12",
     "requests>=2.32",
+    "boto3>=1.35",
     "aiohttp>=3.12",
     "openpyxl>=3.1",
     "pillow>=12.3.0",
+    "langchain-openai>=1.4.0",
 ]
 
 [dependency-groups]
@@ -31,7 +33,7 @@ dev = [
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-extend-exclude = ["*/migrations/*", ".venv", "frontend", "backend/staticfiles", "backend/media"]
+extend-exclude = ["*/migrations/*", ".venv", "frontend", "backend/staticfiles", "backend/media", "*/generation/uiux/core.py", "*/generation/uiux/design_system.py"]
 
 [tool.ruff.lint]
 select = [

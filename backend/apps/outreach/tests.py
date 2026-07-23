@@ -27,10 +27,12 @@ class Base(TestCase):
         return lead
 
     def add_mockup(self, lead):
-        return Mockup.objects.create(lead=lead, category="dental", html="<h1>site</h1>")
+        return Mockup.objects.create(
+            lead=lead, status="ready", image_url="https://r2.dev/site.png"
+        )
 
 
-@override_settings(GENERATION_LLM_PROVIDER="stub")
+@override_settings(OPENAI_API_KEY="")
 class EmailBuildTests(Base):
     def test_build_offer_email(self):
         lead = self.make_lead()
@@ -38,7 +40,9 @@ class EmailBuildTests(Base):
         email = build_offer_email(lead, mockup, "info@biz.com")
         self.assertIn("Biz", email["subject"])
         self.assertIn(str(mockup.public_token), email["html"])
-        self.assertIn("unsubscribe", email["html"].lower())
+        # No visible unsubscribe line / physical address in the body anymore.
+        self.assertNotIn("unsubscribe", email["html"].lower())
+        # The List-Unsubscribe header stays for deliverability.
         self.assertEqual(len(email["headers"]["List-Unsubscribe"]) > 0, True)
         # Positive framing: the improved design, not the site's problems.
         self.assertIn("improved", email["text"].lower())
@@ -77,7 +81,7 @@ class EmailBuildTests(Base):
         self.assertNotIn("came across", email["html"])  # English template not used
 
 
-@override_settings(OUTREACH_DRY_RUN=True, GENERATION_LLM_PROVIDER="stub")
+@override_settings(OUTREACH_DRY_RUN=True, OPENAI_API_KEY="")
 class SendOfferTests(Base):
     def test_dry_run_send_marks_contacted(self):
         lead = self.make_lead()

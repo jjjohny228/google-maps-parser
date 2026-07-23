@@ -127,17 +127,47 @@ LIVEKIT_URL = env("LIVEKIT_URL", default="")
 LIVEKIT_API_KEY = env("LIVEKIT_API_KEY", default="")
 LIVEKIT_API_SECRET = env("LIVEKIT_API_SECRET", default="")
 
-# --- Generation (AI tiers) ---
-# Empty model falls back to the provider's default in apps.generation.brief.DEFAULT_MODELS,
-# so switching provider does not silently post a Claude model id to OpenAI.
-GENERATION_LLM_PROVIDER = env("GENERATION_LLM_PROVIDER", default="stub")  # stub|anthropic|openai
-GENERATION_LLM_MODEL = env("GENERATION_LLM_MODEL", default="")
-ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+def _int_env(key: str, default: int) -> int:
+    """int() a setting, tolerating an inline `# comment` or stray whitespace in the .env."""
+    raw = env(key, default=str(default)).split("#", 1)[0].strip()
+    try:
+        return int(raw)
+    except ValueError:
+        return default
 
-# AI visual design scoring (analysis stage). stub = no-op, design fields stay null.
-DESIGN_REVIEW_PROVIDER = env("DESIGN_REVIEW_PROVIDER", default="stub")  # stub | openai
-DESIGN_REVIEW_MODEL = env("DESIGN_REVIEW_MODEL", default="gpt-4o")
+
+# --- LLM (OpenAI, via LangChain) ------------------------------------------------------
+# The project uses OpenAI only. Every LLM call (art-direction prompt writer, outreach email
+# writer, analysis design review) runs through LangChain on this one model. No key => the
+# calls no-op (no image / English email template / null design score), so the pipeline and
+# tests run offline.
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5.4")
+
+# --- Generation image step: kie.ai (https://docs.kie.ai) ------------------------------
+# Empty key => no image is rendered (the Mockup stays pending).
+KIE_API_KEY = env("KIE_API_KEY", default="")
+KIE_BASE_URL = env("KIE_BASE_URL", default="https://api.kie.ai")
+KIE_IMAGE_MODEL = env("KIE_IMAGE_MODEL", default="nano-banana-2")
+KIE_IMAGE_ASPECT = env("KIE_IMAGE_ASPECT", default="9:16")
+KIE_IMAGE_RESOLUTION = env("KIE_IMAGE_RESOLUTION", default="2K")  # 1K|2K|4K
+KIE_POLL_TIMEOUT = _int_env("KIE_POLL_TIMEOUT", 300)  # seconds to wait for the render
+
+# Cloudflare R2 (S3-compatible) — the input screenshot is uploaded here so kie.ai can
+# fetch it by a public URL (MEDIA_ROOT on localhost is unreachable to a third party).
+# Empty keys => upload is skipped and the pipeline falls back to PLATFORM_BASE_URL.
+R2_ACCOUNT_ID = env("R2_ACCOUNT_ID", default="")
+R2_ACCESS_KEY_ID = env("R2_ACCESS_KEY_ID", default="")
+R2_SECRET_ACCESS_KEY = env("R2_SECRET_ACCESS_KEY", default="")
+R2_BUCKET = env("R2_BUCKET", default="")
+R2_PUBLIC_BASE_URL = env("R2_PUBLIC_BASE_URL", default="")  # e.g. https://pub-xxxx.r2.dev
+
+# --- Analysis: skip already-good sites ------------------------------------------------
+# A lead whose existing site passes at least this many heuristic checks (out of 11) AND
+# scores at least this on the AI design review is marked `skipped` — not worth pitching a
+# rebuild. No design score => never skipped (heuristics alone don't decide).
+ANALYSIS_SKIP_SITE_MIN = _int_env("ANALYSIS_SKIP_SITE_MIN", 9)  # out of 11
+ANALYSIS_SKIP_DESIGN_MIN = _int_env("ANALYSIS_SKIP_DESIGN_MIN", 70)  # out of 100
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

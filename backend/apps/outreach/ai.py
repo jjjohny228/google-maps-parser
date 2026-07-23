@@ -1,9 +1,9 @@
 """Write the offer email's prose in the recipient's own language.
 
 The email frame (layout, screenshot, unsubscribe) stays fixed; only the sentences and the
-analysis-issue bullets are rewritten in the business's local language. Provider-adapter
-convention as elsewhere: stub default returns None, so with no model configured the email
-falls back to its English template. Reuses the generation LLM settings.
+analysis-issue bullets are rewritten in the business's local language. Runs through the
+shared LangChain (OpenAI) helper; with no API key it returns None and the email falls back
+to its English template.
 
 Returns a small strict-JSON block, so the model never touches markup.
 """
@@ -13,10 +13,7 @@ from __future__ import annotations
 import json
 import logging
 
-import requests
-from django.conf import settings
-
-from apps.generation.brief import resolve_model
+from apps.generation.llm import HumanMessage, invoke_text
 
 logger = logging.getLogger(__name__)
 
@@ -59,71 +56,18 @@ def _parse(text: str) -> dict | None:
     return obj
 
 
-def _openai(prompt: str) -> dict | None:
-    key = settings.OPENAI_API_KEY
-    if not key:
-        return None
-    resp = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        json={
-            "model": resolve_model("openai"),
-            "max_completion_tokens": 900,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "user", "content": prompt}],
-        },
-        timeout=60,
-    )
-    if resp.status_code != 200:
-        logger.warning("OpenAI email copy HTTP %s: %s", resp.status_code, resp.text[:200])
-        return None
-    return _parse(resp.json()["choices"][0]["message"]["content"])
-
-
-def _anthropic(prompt: str) -> dict | None:
-    key = settings.ANTHROPIC_API_KEY
-    if not key:
-        return None
-    resp = requests.post(
-        "https://api.anthropic.com/v1/messages",
-        headers={
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        },
-        json={
-            "model": resolve_model("anthropic"),
-            "max_tokens": 900,
-            "messages": [{"role": "user", "content": prompt}],
-        },
-        timeout=60,
-    )
-    if resp.status_code != 200:
-        logger.warning("Anthropic email copy HTTP %s: %s", resp.status_code, resp.text[:200])
-        return None
-    blocks = resp.json().get("content", [])
-    return _parse("".join(b.get("text", "") for b in blocks if b.get("type") == "text"))
-
-
 def generate_email_copy(*, business: str, language: str, has_website: bool) -> dict | None:
     """Localised email copy, or None to fall back to the English template.
 
-    None whenever the language is English/unsupported, no provider is configured, or the
-    call fails — the caller then renders the template as before.
+    None whenever the language is English/unsupported, no API key is set, or the call fails
+    — the caller then renders the template as before.
     """
     if language in ("", "en") or language not in SUPPORTED:
         return None
-    provider = getattr(settings, "GENERATION_LLM_PROVIDER", "stub").lower()
     prompt = _PROMPT.format(
         language=language,
         business=business,
         has_website="yes" if has_website else "no",
     )
-    try:
-        if provider == "openai":
-            return _openai(prompt)
-        if provider == "anthropic":
-            return _anthropic(prompt)
-    except Exception:
-        logger.exception("Email copy generation failed")
-    return None
+    text = invoke_text([HumanMessage(content=prompt)], max_tokens=900, json_mode=True)
+    return _parse(text) if text else None

@@ -4,24 +4,21 @@ import { EmailPreviewPage } from "./EmailPreviewPage";
 import { LeadAnalysisPage } from "./LeadAnalysisPage";
 import {
   type Campaign,
-  type GenerationTier,
   type Lead,
   type Stage,
   createCampaign,
+  deleteLead,
   generateCampaign,
   listCampaigns,
   listLeads,
   runLeads,
   runStage,
 } from "./api";
-import { scoreClass } from "./score";
+import { SITE_CHECKS_TOTAL, fractionClass, scoreClass } from "./score";
 
-// "generate" is handled on its own (it forks by tier); the rest are plain stage triggers.
+// "generate" is handled on its own (whole-campaign image render); the rest are plain
+// stage triggers.
 const STAGES: Stage[] = ["scrape", "analyze", "outreach"];
-const TIERS: { tier: GenerationTier; label: string }[] = [
-  { tier: "template", label: "generate: template" },
-  { tier: "ai_brand", label: "generate: AI brand" },
-];
 
 function CreateCampaignForm({ onCreated }: { onCreated: () => void }) {
   const [name, setName] = useState("");
@@ -106,15 +103,35 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
     setSelectedIds(allSelected ? new Set() : new Set(leads.map((l) => l.id)));
   }
 
-  async function runSelected(stage: "analyze" | "generate" | "outreach", tier?: GenerationTier) {
+  async function runSelected(stage: "analyze" | "generate" | "outreach") {
     const ids = [...selectedIds];
     if (ids.length === 0) return;
-    const key = tier ? `sel-${tier}` : `sel-${stage}`;
-    setBusy(key);
+    setBusy(`sel-${stage}`);
     setNote("");
     try {
-      const res = await runLeads(stage, ids, tier);
+      const res = await runLeads(stage, ids);
       setNote(`Queued "${stage}" for ${res.queued} lead(s). Needs a worker; refresh shortly.`);
+    } catch (err) {
+      setNote(String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function deleteSelected() {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    if (
+      !window.confirm(`Delete ${ids.length} lead(s)? This also removes their analyses and mockups.`)
+    )
+      return;
+    setBusy("sel-delete");
+    setNote("");
+    try {
+      await Promise.all(ids.map((id) => deleteLead(id)));
+      setSelectedIds(new Set());
+      setNote(`Deleted ${ids.length} lead(s).`);
+      load();
     } catch (err) {
       setNote(String(err));
     } finally {
@@ -135,15 +152,15 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
     }
   }
 
-  async function generate(tier: GenerationTier) {
-    setBusy(tier);
+  async function generate() {
+    setBusy("generate");
     setNote("");
     try {
-      const res = await generateCampaign(campaign.id, tier);
+      const res = await generateCampaign(campaign.id);
       setNote(
         res.queued === 0
           ? "No analyzed leads to generate — run analyze first."
-          : `Queued ${res.queued} mockup(s) as ${tier}. Needs a Celery worker; refresh shortly.`,
+          : `Queued ${res.queued} mockup(s). Needs a Celery worker; refresh shortly.`,
       );
     } catch (err) {
       setNote(String(err));
@@ -169,17 +186,9 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
             {busy === s ? "…" : s}
           </button>
         ))}
-        {TIERS.map(({ tier, label }) => (
-          <button
-            key={tier}
-            type="button"
-            className="ghost"
-            disabled={busy !== null}
-            onClick={() => generate(tier)}
-          >
-            {busy === tier ? "…" : label}
-          </button>
-        ))}
+        <button type="button" className="ghost" disabled={busy !== null} onClick={() => generate()}>
+          {busy === "generate" ? "…" : "generate all"}
+        </button>
         <button type="button" className="ghost" onClick={load}>
           refresh
         </button>
@@ -199,17 +208,9 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
             type="button"
             className="ghost"
             disabled={busy !== null}
-            onClick={() => runSelected("generate", "template")}
+            onClick={() => runSelected("generate")}
           >
-            {busy === "sel-template" ? "…" : "generate: template"}
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={busy !== null}
-            onClick={() => runSelected("generate", "ai_brand")}
-          >
-            {busy === "sel-ai_brand" ? "…" : "generate: AI brand"}
+            {busy === "sel-generate" ? "…" : "generate"}
           </button>
           <button
             type="button"
@@ -218,6 +219,14 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
             onClick={() => runSelected("outreach")}
           >
             {busy === "sel-outreach" ? "…" : "outreach"}
+          </button>
+          <button
+            type="button"
+            className="ghost danger"
+            disabled={busy !== null}
+            onClick={deleteSelected}
+          >
+            {busy === "sel-delete" ? "…" : "delete"}
           </button>
           <button type="button" className="ghost" onClick={() => setSelectedIds(new Set())}>
             clear
@@ -264,7 +273,9 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
                 <td>{lead.name}</td>
                 <td>{lead.place_type}</td>
                 <td>{lead.has_website ? "yes" : "no"}</td>
-                <td className={`score ${scoreClass(lead.site_score)}`}>{lead.site_score ?? "—"}</td>
+                <td className={`score ${fractionClass(lead.site_score)}`}>
+                  {lead.site_score === null ? "—" : `${lead.site_score}/${SITE_CHECKS_TOTAL}`}
+                </td>
                 <td
                   className={`score ${scoreClass(lead.design_score)}`}
                   title={lead.design_summary || undefined}
@@ -286,6 +297,12 @@ function LeadsPanel({ campaign }: { campaign: Campaign }) {
                     <a href={lead.mockup_url} target="_blank" rel="noreferrer">
                       view
                     </a>
+                  ) : lead.mockup_status === "failed" ? (
+                    <span className="score low" title={lead.mockup_error || "generation failed"}>
+                      failed
+                    </span>
+                  ) : lead.mockup_status === "pending" ? (
+                    "pending…"
                   ) : (
                     "—"
                   )}

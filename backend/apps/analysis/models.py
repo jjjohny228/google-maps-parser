@@ -44,15 +44,10 @@ class SiteAnalysis(models.Model):
     design_raw_response = models.TextField(
         blank=True, default="", help_text="Verbatim model reply, for auditing an odd score"
     )
-    screenshot = models.FileField(
-        upload_to="analysis/screenshots/%Y/%m/",
+    screenshot_url = models.URLField(
+        max_length=1000,
         blank=True,
-        help_text="Full-page PNG of the homepage that was judged",
-    )
-    tiles = models.JSONField(
-        default=list,
-        blank=True,
-        help_text="Media paths of the page slices actually sent to the vision model",
+        help_text="Public R2 URL of the full-page PNG that was judged (also fed to generation)",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

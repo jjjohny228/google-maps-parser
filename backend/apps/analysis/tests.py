@@ -35,14 +35,14 @@ BAD_HTML = """
 class ScoringTests(TestCase):
     def test_good_site_scores_high(self):
         report = analyze_html(GOOD_HTML, "https://example.com", elapsed=0.5)
-        self.assertGreaterEqual(report.score, 90)
+        self.assertEqual(report.score, scoring.TOTAL_CHECKS)  # every check passes → 11/11
         self.assertTrue(report.reachable)
         # Only the (unscored) analytics hook may appear; GA is present so no issues expected.
         self.assertEqual(report.issues, [])
 
     def test_bad_site_scores_low_with_issues(self):
         report = analyze_html(BAD_HTML, "http://example.com", elapsed=5.0)
-        self.assertLess(report.score, 40)
+        self.assertLessEqual(report.score, 2)  # only "reachable" passes
         joined = " ".join(report.issues).lower()
         self.assertIn("https", joined)
         self.assertIn("viewport", joined)
@@ -73,7 +73,10 @@ class AnalyzeLeadTaskTests(TestCase):
             campaign=self.campaign, name="Biz", website="example.com", has_website=True
         )
         fake = scoring.SiteReport(score=42, issues=["No HTTPS / SSL"], reachable=True)
-        with patch.object(tasks, "score_website", return_value=fake):
+        with (
+            patch.object(tasks, "score_website", return_value=fake),
+            patch.object(tasks, "review_design", return_value=None),
+        ):
             tasks.analyze_lead(lead.id)
         lead.refresh_from_db()
         self.assertEqual(lead.status, Lead.Status.ANALYZED)
@@ -97,6 +100,34 @@ class AnalyzeLeadTaskTests(TestCase):
         self.assertEqual(lead.design_score, 25)
         self.assertEqual(lead.design_notes, ["Dated layout", "Poor contrast"])
         self.assertEqual(lead.design_summary, "Looks like 2009")
+
+    def test_already_good_site_is_skipped(self):
+        lead = Lead.objects.create(
+            campaign=self.campaign, name="Biz", website="example.com", has_website=True
+        )
+        site = scoring.SiteReport(score=10, issues=[], reachable=True)  # 10/11 heuristics
+        report = design_review.DesignReport(score=85, notes=[], summary="Excellent, modern")
+        with (
+            patch.object(tasks, "score_website", return_value=site),
+            patch.object(tasks, "review_design", return_value=report),
+        ):
+            tasks.analyze_lead(lead.id)
+        lead.refresh_from_db()
+        self.assertEqual(lead.status, Lead.Status.SKIPPED)
+
+    def test_good_heuristics_but_weak_design_is_not_skipped(self):
+        lead = Lead.objects.create(
+            campaign=self.campaign, name="Biz", website="example.com", has_website=True
+        )
+        site = scoring.SiteReport(score=11, issues=[], reachable=True)
+        report = design_review.DesignReport(score=40, notes=[], summary="Dated")
+        with (
+            patch.object(tasks, "score_website", return_value=site),
+            patch.object(tasks, "review_design", return_value=report),
+        ):
+            tasks.analyze_lead(lead.id)
+        lead.refresh_from_db()
+        self.assertEqual(lead.status, Lead.Status.ANALYZED)
 
     def test_design_fields_stay_null_when_review_returns_none(self):
         lead = Lead.objects.create(
@@ -151,6 +182,7 @@ class SiteAnalysisRecordTests(TestCase):
         with (
             patch.object(tasks, "score_website", return_value=site),
             patch.object(tasks, "review_design", return_value=design),
+            patch.object(tasks, "upload_public", return_value="https://r2.dev/shot.png") as up,
         ):
             tasks.analyze_lead(lead.id)
 
@@ -161,13 +193,9 @@ class SiteAnalysisRecordTests(TestCase):
         self.assertEqual(analysis.design_score, 61)
         self.assertEqual(analysis.design_url, "https://example.com/")
         self.assertEqual(analysis.design_model, "gpt-4o")
-        self.assertTrue(analysis.screenshot.name)
-        analysis.screenshot.open("rb")
-        try:
-            self.assertEqual(analysis.screenshot.read(), b"PNG-BYTES")
-        finally:
-            analysis.screenshot.close()
-            analysis.screenshot.delete(save=False)
+        # Screenshot went to R2 (bytes uploaded), only its URL is kept.
+        self.assertEqual(up.call_args.args[0], b"PNG-BYTES")
+        self.assertEqual(analysis.screenshot_url, "https://r2.dev/shot.png")
 
     def test_reanalysis_appends_a_second_row(self):
         lead = Lead.objects.create(
@@ -284,14 +312,18 @@ class DesignReviewTests(TestCase):
             result = design_review.review_design("https://x.com", client=FakeClient())
         self.assertIsNone(result)
 
-    def test_get_vision_client_defaults_to_stub(self):
-        with override_settings(DESIGN_REVIEW_PROVIDER="stub"):
-            self.assertIsInstance(design_review.get_vision_client(), design_review.StubVisionClient)
+    @override_settings(OPENAI_API_KEY="")
+    def test_get_vision_client_defaults_to_stub_without_key(self):
+        self.assertIsInstance(design_review.get_vision_client(), design_review.StubVisionClient)
+
+    @override_settings(OPENAI_API_KEY="sk-test")
+    def test_get_vision_client_is_openai_with_key(self):
+        self.assertIsInstance(design_review.get_vision_client(), design_review.OpenAIVisionClient)
 
     def test_stub_client_returns_none(self):
         self.assertIsNone(design_review.StubVisionClient().review([b"PNG"], {}))
 
-    @override_settings(DESIGN_REVIEW_PROVIDER="openai", OPENAI_API_KEY="")
+    @override_settings(OPENAI_API_KEY="")
     def test_openai_client_none_without_key(self):
         self.assertIsNone(design_review.OpenAIVisionClient().review([b"PNG"], {"name": "X"}))
 
@@ -313,29 +345,12 @@ class DesignReviewTests(TestCase):
         self.assertIsNone(r.score)
         self.assertEqual(r.notes, ["good"])
 
-    @override_settings(DESIGN_REVIEW_PROVIDER="openai", OPENAI_API_KEY="sk-test")
-    def test_openai_client_parses_mocked_response(self):
-        payload = {
-            "choices": [
-                {"message": {"content": '{"score": 55, "notes": ["meh"], "summary": "dated"}'}}
-            ]
-        }
-
-        class Resp:
-            status_code = 200
-
-            def json(self):
-                return payload
-
-        with patch.object(design_review.requests, "post", return_value=Resp()):
+    def test_openai_client_parses_llm_response(self):
+        reply = '{"score": 55, "notes": ["meh"], "summary": "dated"}'
+        with patch.object(design_review, "invoke_text", return_value=reply):
             report = design_review.OpenAIVisionClient().review([b"PNG"], {"name": "Biz"})
         self.assertEqual((report.score, report.notes, report.summary), (55, ["meh"], "dated"))
 
-    @override_settings(DESIGN_REVIEW_PROVIDER="openai", OPENAI_API_KEY="sk-test")
-    def test_openai_client_none_on_http_error(self):
-        class Resp:
-            status_code = 429
-            text = "rate limited"
-
-        with patch.object(design_review.requests, "post", return_value=Resp()):
+    def test_openai_client_none_when_llm_returns_nothing(self):
+        with patch.object(design_review, "invoke_text", return_value=None):
             self.assertIsNone(design_review.OpenAIVisionClient().review([b"PNG"], {"name": "Biz"}))

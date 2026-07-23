@@ -55,8 +55,10 @@ def send_offer(lead_id: int) -> dict:
     if mockup is None:
         return skip("no mockup generated")
 
-    email = build_offer_email(lead, mockup, to_email)
     dry_run = getattr(settings, "OUTREACH_DRY_RUN", True)
+    # Only a real send needs the image inlined (downloaded from R2 → CID attachment); a
+    # dry run just logs, so it hotlinks and downloads nothing.
+    email = build_offer_email(lead, mockup, to_email, inline=not dry_run)
     provider = ConsoleEmailProvider() if dry_run else get_email_provider()
 
     attempt = OutreachAttempt(
@@ -68,7 +70,12 @@ def send_offer(lead_id: int) -> dict:
         dry_run=dry_run,
     )
     result = provider.send(
-        to_email, email["subject"], email["html"], email["text"], headers=email["headers"]
+        to_email,
+        email["subject"],
+        email["html"],
+        email["text"],
+        headers=email["headers"],
+        inline_images=email.get("inline_images"),
     )
     if result.ok:
         attempt.status = OutreachAttempt.Status.SENT
