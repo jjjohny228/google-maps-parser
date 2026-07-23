@@ -1,0 +1,11 @@
+{{ greeting }}
+
+{{ intro }}
+
+{% if mockup_url %}{{ homepage_intro }}
+{{ mockup_url }}{% endif %}
+
+{{ closing }}
+
+{{ signoff }}
+{{ sender_name }}

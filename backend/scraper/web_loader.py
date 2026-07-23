@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import asyncio
-import re
+from collections.abc import AsyncIterator, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Sequence, Union
+from typing import Any
 from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 import aiohttp
 import requests
 from bs4 import BeautifulSoup
-
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -23,24 +22,24 @@ DEFAULT_HEADERS = {
 @dataclass
 class PageDocument:
     page_content: str
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
 
 class SimpleWebLoader:
     def __init__(
         self,
-        web_path: Union[str, Sequence[str]] = "",
+        web_path: str | Sequence[str] = "",
         *,
         web_paths: Sequence[str] = (),
-        header_template: Optional[Dict[str, str]] = None,
+        header_template: dict[str, str] | None = None,
         verify_ssl: bool = True,
         continue_on_failure: bool = False,
         parser: str = "html.parser",
         requests_per_second: int = 2,
         timeout: int = 30,
-        requests_kwargs: Optional[Dict[str, Any]] = None,
-        bs_get_text_kwargs: Optional[Dict[str, Any]] = None,
-        bs_kwargs: Optional[Dict[str, Any]] = None,
+        requests_kwargs: dict[str, Any] | None = None,
+        bs_get_text_kwargs: dict[str, Any] | None = None,
+        bs_kwargs: dict[str, Any] | None = None,
     ) -> None:
         if web_path and web_paths:
             raise ValueError("Use either web_path or web_paths, not both.")
@@ -72,7 +71,7 @@ class SimpleWebLoader:
             raise ValueError("This loader contains multiple paths.")
         return self.web_paths[0]
 
-    def _build_metadata(self, soup: BeautifulSoup, url: str) -> Dict[str, Any]:
+    def _build_metadata(self, soup: BeautifulSoup, url: str) -> dict[str, Any]:
         title = soup.title.string.strip() if soup.title and soup.title.string else ""
 
         description = ""
@@ -105,9 +104,9 @@ class SimpleWebLoader:
         *,
         same_domain_only: bool = True,
         max_links: int = 25,
-    ) -> List[str]:
+    ) -> list[str]:
         base_domain = urlparse(base_url).netloc.lower()
-        links: List[str] = []
+        links: list[str] = []
         seen = set()
 
         for anchor in soup.find_all("a", href=True):
@@ -135,8 +134,8 @@ class SimpleWebLoader:
 
         return links
 
-    def _extract_mailto_emails(self, soup: BeautifulSoup) -> List[str]:
-        emails: List[str] = []
+    def _extract_mailto_emails(self, soup: BeautifulSoup) -> list[str]:
+        emails: list[str] = []
         seen = set()
 
         for anchor in soup.find_all("a", href=True):
@@ -174,8 +173,12 @@ class SimpleWebLoader:
                 response.raise_for_status()
                 return await response.text()
 
-    def load(self) -> List[PageDocument]:
-        docs: List[PageDocument] = []
+    def fetch_raw(self, url: str) -> str:
+        """Return raw HTML for a URL (used by site analysis, which inspects <head>/markup)."""
+        return self._fetch(url)
+
+    def load(self) -> list[PageDocument]:
+        docs: list[PageDocument] = []
         for url in self.web_paths:
             try:
                 html = self._fetch(url)
@@ -195,7 +198,7 @@ class SimpleWebLoader:
         *,
         same_domain_only: bool = True,
         max_links: int = 25,
-    ) -> tuple[PageDocument, List[str], List[str]]:
+    ) -> tuple[PageDocument, list[str], list[str]]:
         html = self._fetch(url)
         soup = BeautifulSoup(html, self.parser, **self.bs_kwargs)
         text = soup.get_text(**self.bs_get_text_kwargs)
@@ -222,7 +225,9 @@ class SimpleWebLoader:
         connector = aiohttp.TCPConnector(ssl=self.session.verify)
         semaphore = asyncio.Semaphore(self.requests_per_second)
 
-        async with aiohttp.ClientSession(headers=self.session.headers, connector=connector) as session:
+        async with aiohttp.ClientSession(
+            headers=self.session.headers, connector=connector
+        ) as session:
             for url in self.web_paths:
                 try:
                     html = await self._afetch(session, url, semaphore)
@@ -230,4 +235,3 @@ class SimpleWebLoader:
                 except Exception:
                     if not self.continue_on_failure:
                         raise
-

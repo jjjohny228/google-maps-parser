@@ -1,0 +1,56 @@
+[project]
+name = "website-sales-platform"
+version = "0.1.0"
+description = "Google Maps scraper turned website-sales pipeline (Django + Celery)"
+requires-python = ">=3.14"
+dependencies = [
+    "Django>=5.2,<6.0",
+    "djangorestframework>=3.15",
+    "celery>=5.4",
+    "redis>=5.0",
+    "psycopg[binary]>=3.2",
+    "django-environ>=0.11",
+    "playwright>=1.60",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "beautifulsoup4>=4.12",
+    "requests>=2.32",
+    "boto3>=1.35",
+    "aiohttp>=3.12",
+    "openpyxl>=3.1",
+    "pillow>=12.3.0",
+    "langchain-openai>=1.4.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9",
+]
+
+# No [build-system]: this is an application, not a distributable package, so uv installs the
+# dependencies into .venv without trying to build/install the project itself.
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["*/migrations/*", ".venv", "frontend", "backend/staticfiles", "backend/media", "*/generation/uiux/core.py", "*/generation/uiux/design_system.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort (import sorting)
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "DJ",  # flake8-django
+]
+ignore = [
+    "E501",  # line length handled by the formatter
+    "B008",  # function call in argument defaults (Django/DRF idiom)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/config/settings.py" = ["F405", "F403"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config", "scraper"]

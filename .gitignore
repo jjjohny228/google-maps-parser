@@ -4,3 +4,13 @@ result.csv
 output.csv
 playwright/.cache/
 .idea/
+
+# Django platform
+.env
+db.sqlite3
+/media/
+backend/media/
+/staticfiles/
+backend/staticfiles/
+.venv/
+.DS_Store

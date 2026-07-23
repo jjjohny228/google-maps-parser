@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
+  <div style="max-width:560px;margin:0 auto;padding:28px 20px;">
+    <p style="font-size:16px;line-height:1.6;">{{ greeting }}</p>
+
+    <p style="font-size:16px;line-height:1.6;">{{ intro }}</p>
+
+    {% if screenshot_url %}
+    <p style="font-size:16px;line-height:1.6;">{{ homepage_intro }}</p>
+    <p style="text-align:center;margin:24px 0;">
+      <a href="{{ mockup_url }}" target="_blank" rel="noopener">
+        <img src="{{ screenshot_url }}" alt="Homepage preview for {{ business }}" width="520"
+          style="width:100%;max-width:520px;border-radius:12px;border:1px solid #e5e7eb;">
+      </a>
+    </p>
+    {% elif mockup_url %}
+    <p style="font-size:16px;line-height:1.6;">
+      {{ homepage_intro }}
+      <a href="{{ mockup_url }}" target="_blank" rel="noopener" style="color:#4f46e5;">{{ mockup_url }}</a>
+    </p>
+    {% endif %}
+
+    <p style="font-size:16px;line-height:1.6;">{{ closing }}</p>
+
+    <p style="font-size:16px;line-height:1.6;">{{ signoff }}<br>{{ sender_name }}</p>
+  </div>
+</body>
+</html>
